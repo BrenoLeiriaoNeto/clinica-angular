@@ -38,29 +38,27 @@
         <app-status-badge [status]="ag.status" />
       </div>
 
-      <div class="dialog-form__field">
-        <span
-          id="triagem-nivel-label"
-          class="dialog-form__group-label"
-        >
+      <fieldset class="dialog-form__fieldset">
+        <legend class="dialog-form__group-label">
           Classificação de Risco (Protocolo de Manchester)
-        </span>
-        <div
-          class="triage-selector"
-          role="radiogroup"
-          aria-labelledby="triagem-nivel-label"
-        >
+        </legend>
+
+        <div class="triage-selector">
           @for (opt of triagemOptions; track opt.nivel) {
-            <button
-              type="button"
-              role="radio"
+            <label
               class="triage-selector__option"
               [class.triage-selector__option--selected]="
                 formModel().classificacao_triagem === opt.nivel
               "
-              [attr.aria-checked]="formModel().classificacao_triagem === opt.nivel"
-              (click)="selectNivel(opt.nivel)"
             >
+              <input
+                type="radio"
+                class="triage-selector__input"
+                name="classificacao_triagem"
+                [value]="opt.nivel"
+                [checked]="formModel().classificacao_triagem === opt.nivel"
+                (change)="selectNivel(opt.nivel)"
+              />
               <span
                 class="triage-selector__dot"
                 [class.triage-selector__dot--emergency]="opt.nivel === 'EMERGENCIA'"
@@ -71,10 +69,10 @@
                 aria-hidden="true"
               ></span>
               <span>{{ opt.label }}</span>
-            </button>
+            </label>
           }
         </div>
-      </div>
+      </fieldset>
 
       <div class="dialog-form__field">
         <label for="triagem-notas">Notas Rápidas de Triagem (Opcional)</label>

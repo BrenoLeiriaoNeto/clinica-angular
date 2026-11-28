@@ -1,52 +1,6 @@
 @use "variables" as *;
 @use "mixins" as *;
 
-.kpi-card {
-  background: $surface-card;
-  border: 1px solid $surface-border;
-  border-radius: $radius-lg;
-  padding: $space-md $space-lg;
-  display: flex;
-  flex-direction: column;
-  gap: $space-xs;
-
-  &__label {
-    font-size: 0.8rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    color: $text-muted;
-  }
-
-  &__value {
-    font-size: 1.75rem;
-    font-weight: 700;
-    color: $text-color;
-    line-height: 1.2;
-  }
-
-  &__hint {
-    font-size: 0.78rem;
-    color: $text-muted;
-  }
-
-  &--info {
-    border-left: 4px solid $primary-color;
-  }
-
-  &--success {
-    border-left: 4px solid var(--app-status-success);
-  }
-
-  &--warn {
-    border-left: 4px solid var(--app-status-warn);
-
-    .kpi-card__value {
-      color: var(--app-status-warn);
-    }
-  }
-}
-
 .agenda-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -99,7 +53,7 @@
 
     &--warn {
       background: var(--app-status-warn);
-      color: #ffffff;
+      color: var(--app-status-warn-contrast);
     }
   }
 }
@@ -207,27 +161,6 @@
   }
 }
 
-.section-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: $space-sm;
-  margin-bottom: $space-md;
-
-  h2 {
-    margin: 0;
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: $text-color;
-  }
-
-  span {
-    font-size: 0.82rem;
-    color: $text-muted;
-  }
-}
-
 .shift-section {
   display: flex;
   flex-direction: column;
@@ -266,140 +199,4 @@
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
-}
-
-.triage-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.55rem;
-  border-radius: 9999px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  white-space: nowrap;
-
-  &--emergency {
-    background: color-mix(in srgb, #{$triage-emergency} 16%, transparent);
-    color: var(--app-status-danger);
-    border: 1px solid color-mix(in srgb, #{$triage-emergency} 45%, transparent);
-  }
-
-  &--very-urgent {
-    background: color-mix(in srgb, #{$triage-very-urgent} 16%, transparent);
-    color: var(--app-status-warn);
-    border: 1px solid color-mix(in srgb, #{$triage-very-urgent} 45%, transparent);
-  }
-
-  &--urgent {
-    background: color-mix(in srgb, #{$triage-urgent} 18%, transparent);
-    color: $text-color;
-    border: 1px solid color-mix(in srgb, #{$triage-urgent} 55%, transparent);
-  }
-
-  &--standard {
-    background: color-mix(in srgb, #{$triage-standard} 16%, transparent);
-    color: var(--app-status-success);
-    border: 1px solid color-mix(in srgb, #{$triage-standard} 45%, transparent);
-  }
-
-  &--non-urgent {
-    background: color-mix(in srgb, #{$triage-non-urgent} 16%, transparent);
-    color: $primary-color;
-    border: 1px solid color-mix(in srgb, #{$triage-non-urgent} 45%, transparent);
-  }
-}
-
-.table-wrapper {
-  width: 100%;
-  overflow-x: auto;
-  border: 1px solid $surface-border;
-  border-radius: $radius-md;
-}
-
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.9rem;
-
-  th,
-  td {
-    padding: 0.75rem $space-md;
-    text-align: left;
-    border-bottom: 1px solid $surface-border;
-    vertical-align: middle;
-  }
-
-  thead th {
-    background: var(--app-table-header-bg);
-    color: $text-muted;
-    font-size: 0.78rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    white-space: nowrap;
-  }
-
-  tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  tbody tr:hover {
-    background: var(--app-table-row-hover);
-  }
-
-  &__primary {
-    font-weight: 600;
-    color: $text-color;
-    display: block;
-  }
-
-  &__secondary {
-    font-size: 0.8rem;
-    color: $text-muted;
-    display: block;
-  }
-
-  &__num {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  &__actions {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: $space-xs;
-    white-space: nowrap;
-  }
-}
-
-.state-box {
-  padding: $space-2xl $space-md;
-  text-align: center;
-  color: $text-muted;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: $space-sm;
-
-  i {
-    font-size: 2rem;
-    opacity: 0.7;
-  }
-
-  p {
-    margin: 0;
-    max-width: 440px;
-  }
-}
-
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  margin: -1px;
-  overflow: hidden;
-  clip: rect(0, 0, 0, 0);
-  white-space: nowrap;
-  border: 0;
 }

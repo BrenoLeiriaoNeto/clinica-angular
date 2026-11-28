@@ -13,7 +13,6 @@ import { Button } from '@openng/optimus-ui/button';
   selector: 'app-pedido-form-dialog',
   imports: [Dialog, Message, FormField, InputText, Button],
   templateUrl: './pedido-form-dialog.html',
-  styleUrl: '../estoque-dialog.scss',
 })
 export class PedidoFormDialog {
   private readonly pedidosService = inject(PedidosEstoqueService);

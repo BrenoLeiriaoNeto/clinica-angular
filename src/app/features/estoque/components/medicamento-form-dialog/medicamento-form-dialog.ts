@@ -3,7 +3,15 @@ import { CreateMedicamentoDto } from '../../models/dtos/estoque.dto';
 import { MedicamentosService } from '../../services/medicamentos.service';
 import { MessageService } from '@openng/optimus-ui/api';
 import { Medicamento } from '../../models/estoque.model';
-import { disabled, form, FormField, min, minLength, required, validate } from '@angular/forms/signals';
+import {
+  disabled,
+  form,
+  FormField,
+  min,
+  minLength,
+  required,
+  validate,
+} from '@angular/forms/signals';
 import { Dialog } from '@openng/optimus-ui/dialog';
 import { Message } from '@openng/optimus-ui/message';
 import { InputText } from '@openng/optimus-ui/inputtext';
@@ -22,7 +30,6 @@ const INITIAL_MODEL: CreateMedicamentoDto = {
   selector: 'app-medicamento-form-dialog',
   imports: [Dialog, Message, InputText, FormField, Button],
   templateUrl: './medicamento-form-dialog.html',
-  styleUrl: '../estoque-dialog.scss',
 })
 export class MedicamentoFormDialog {
   private readonly medicamentoService = inject(MedicamentosService);

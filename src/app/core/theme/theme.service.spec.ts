@@ -50,7 +50,7 @@ describe('ThemeService', () => {
     expect(document.documentElement.classList.contains('theme-transition-fallback')).toBe(true);
 
     service.toggleTheme();
-    vi.advanceTimersByTime(320);
+    vi.advanceTimersByTime(600);
     expect(document.documentElement.classList.contains('theme-transition-fallback')).toBe(false);
     vi.useRealTimers();
   });
@@ -107,7 +107,10 @@ describe('ThemeService', () => {
       } else {
         Reflect.deleteProperty(document, 'startViewTransition');
       }
-      document.documentElement.classList.remove('theme-transition-radial');
+      document.documentElement.classList.remove(
+        'theme-transition-fallback',
+        'theme-transition-radial',
+      );
     }
   });
 

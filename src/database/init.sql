@@ -158,7 +158,7 @@ CREATE TABLE IF NOT EXISTS public.agendamentos (
 
 ALTER TABLE public.agendamentos
   ADD COLUMN IF NOT EXISTS classificacao_triagem public.triagem_nivel,
-  ADD COLUMN IF NOT EXIST notas_triagem TEXT;
+  ADD COLUMN IF NOT EXISTS notas_triagem TEXT;
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_agendamentos_medico_horario_ativo
   ON public.agendamentos (medico_id, data_hora_inicio)
@@ -613,6 +613,21 @@ BEGIN
 
   IF current_user IN ('postgres', 'service_role') THEN
     RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND public.current_app_role() = 'PACIENTE' THEN
+    IF NEW.paciente_id IS DISTINCT FROM OLD.paciente_id
+       OR NEW.medico_id IS DISTINCT FROM OLD.medico_id
+       OR NEW.data_hora_inicio IS DISTINCT FROM OLD.data_hora_inicio
+       OR NEW.data_hora_fim IS DISTINCT FROM OLD.data_hora_fim
+       OR NEW.classificacao_triagem IS DISTINCT FROM OLD.classificacao_triagem
+       OR NEW.notas_triagem IS DISTINCT FROM OLD.notas_triagem THEN
+      RAISE EXCEPTION 'Pacientes não podem alterar dados internos, horário ou triagem diretamente.';
+    END IF;
+
+    IF NEW.status NOT IN ('REAGENDAMENTO_SOLICITADO', 'CANCELADO', 'FALTA_COBRADA') THEN
+      RAISE EXCEPTION 'Ação não permitida para o perfil Paciente.';
+    END IF;
   END IF;
 
   IF TG_OP = 'INSERT' THEN

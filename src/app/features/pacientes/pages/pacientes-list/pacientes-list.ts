@@ -16,7 +16,6 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 @Component({
   selector: 'app-pacientes-list-page',
   templateUrl: './pacientes-list.html',
-  styleUrl: '../pacientes-pages.scss',
   imports: [
     Button,
     Dialog,
@@ -31,7 +30,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 export class PacientesListPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageService = inject(MessageService);
-  private readonly pacientesService = inject(PacientesService);
+  protected readonly pacientesService = inject(PacientesService);
 
   protected readonly searchTerm = signal('');
   protected readonly showInactive = signal(false);

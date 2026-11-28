@@ -18,6 +18,7 @@ import {
   isWeekend,
   parseLocalDateKey,
   toLocalDateKey,
+  toLocalTimeKey,
   validateAppointmentSlot,
   willChargeCancellationFee,
 } from '../../utils/agenda-rules';
@@ -49,7 +50,6 @@ interface DesmarcarFormModel {
 @Component({
   selector: 'app-reagendar-desmarcar-dialog',
   templateUrl: './reagendar-desmarcar-dialog.html',
-  styleUrl: '../agenda-dialog.scss',
   imports: [Button, FormField, Message, DatePipe, InputText, StatusBadge, Dialog],
 })
 export class ReagendarDesmarcarDialog {
@@ -164,7 +164,7 @@ export class ReagendarDesmarcarDialog {
       this.reagendarForm().reset({
         medico_id: ag.medico_id,
         data: suggestedValid ? toLocalDateKey(suggested) : toLocalDateKey(getNextBusinessDay()),
-        hora_inicio: suggestedValid ? toLocalDateKey(suggested) : '',
+        hora_inicio: suggestedValid ? toLocalTimeKey(suggested) : '',
         motivo_alteracao: ag.motivo_alteracao ?? '',
       });
 

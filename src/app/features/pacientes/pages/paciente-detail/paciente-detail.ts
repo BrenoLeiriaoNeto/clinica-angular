@@ -25,7 +25,6 @@ import { RouterLink } from '@angular/router';
 @Component({
   selector: 'app-paciente-detail-page',
   templateUrl: './paciente-detail.html',
-  styleUrl: '../pacientes-pages.scss',
   imports: [Message, RouterLink, PacienteFormDialog, DatePipe, StatusBadge, Button, PageHeader],
 })
 export class PacienteDetailPage implements OnInit {

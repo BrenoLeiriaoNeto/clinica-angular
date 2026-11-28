@@ -27,7 +27,8 @@
   }
 
   &--blocked {
-    opacity: 0.62;
+    background: var(--app-surface-subtle);
+    border-style: dashed;
   }
 
   &__time {
@@ -87,45 +88,5 @@
     align-items: center;
     justify-content: flex-end;
     gap: 0.2rem;
-  }
-}
-
-.triage-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.55rem;
-  border-radius: 9999px;
-  font-size: 0.74rem;
-  font-weight: 700;
-  white-space: nowrap;
-
-  &--emergency {
-    background: color-mix(in srgb, #{$triage-emergency} 16%, transparent);
-    color: var(--app-status-danger);
-    border: 1px solid color-mix(in srgb, #{$triage-emergency} 45%, transparent);
-  }
-
-  &--very-urgent {
-    background: color-mix(in srgb, #{$triage-very-urgent} 16%, transparent);
-    color: var(--app-status-warn);
-    border: 1px solid color-mix(in srgb, #{$triage-very-urgent} 45%, transparent);
-  }
-
-  &--urgent {
-    background: color-mix(in srgb, #{$triage-urgent} 18%, transparent);
-    color: $text-color;
-    border: 1px solid color-mix(in srgb, #{$triage-urgent} 55%, transparent);
-  }
-
-  &--standard {
-    background: color-mix(in srgb, #{$triage-standard} 16%, transparent);
-    color: var(--app-status-success);
-    border: 1px solid color-mix(in srgb, #{$triage-standard} 45%, transparent);
-  }
-
-  &--non-urgent {
-    background: color-mix(in srgb, #{$triage-non-urgent} 16%, transparent);
-    color: $primary-color;
-    border: 1px solid color-mix(in srgb, #{$triage-non-urgent} 45%, transparent);
   }
 }

@@ -42,7 +42,6 @@ interface AgendamentoFormModel {
   selector: 'app-agendamento-form-dialog',
   imports: [Button, FormField, Message, InputText, Dialog],
   templateUrl: './agendamento-form-dialog.html',
-  styleUrl: '../agenda-dialog.scss',
 })
 export class AgendamentoFormDialog {
   private readonly destroyRef = inject(DestroyRef);

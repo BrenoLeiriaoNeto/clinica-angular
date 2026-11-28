@@ -57,6 +57,7 @@ export class PacientesService {
         .pipe(
           tap((items) => this._pacientes.set(items)),
           catchError((err) => {
+            this._error.set('Não foi possível carregar o cadastro de pacientes.');
             return throwError(() => err);
           }),
           finalize(() => this._activeLoads.update((count) => Math.max(0, count - 1))),

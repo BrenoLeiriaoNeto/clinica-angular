@@ -22,10 +22,9 @@ import { Dialog } from '@openng/optimus-ui/dialog';
 import { DatePipe } from '@angular/common';
 
 @Component({
-  selector: 'app-triagem-checking-dialog',
+  selector: 'app-triagem-checkin-dialog',
   imports: [Button, FormField, StatusBadge, DatePipe, Message, Dialog],
   templateUrl: './triagem-checkin-dialog.html',
-  styleUrl: '../agenda-dialog.scss',
 })
 export class TriagemCheckinDialog {
   private readonly destroyRef = inject(DestroyRef);

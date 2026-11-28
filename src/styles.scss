@@ -4,6 +4,8 @@
 @use "styles/reset";
 @use "styles/layout";
 @use "styles/utilities";
+@use "styles/patterns";
+@use "styles/dialogs";
 
 :root {
   color-scheme: light;
@@ -39,6 +41,17 @@
   --app-status-danger: #dc2626;
   --app-status-warn: #ea580c;
   --app-status-success: #16a34a;
+
+  --app-status-danger: #b91c1c;
+  --app-status-warn: #c2410c;
+  --app-status-warn-contrast: #ffffff;
+  --app-status-success: #15803d;
+
+  --app-triage-emergency-text: #b91c1c;
+  --app-triage-very-urgent-text: #9a3412;
+  --app-triage-urgent-text: #854d0e;
+  --app-triage-standard-text: #166534;
+  --app-triage-non-urgent-text: #075985;
 }
 
 :root.app-dark {
@@ -75,6 +88,17 @@
   --app-status-danger: #f87171;
   --app-status-warn: #fb923c;
   --app-status-success: #4ade80;
+
+  --app-status-danger: #f87171;
+  --app-status-warn: #fb923c;
+  --app-status-warn-contrast: #090d16;
+  --app-status-success: #4ade80;
+
+  --app-triage-emergency-text: #fca5a5;
+  --app-triage-very-urgent-text: #fdba74;
+  --app-triage-urgent-text: #fde047;
+  --app-triage-standard-text: #86efac;
+  --app-triage-non-urgent-text: #7dd3fc;
 }
 
 :root .p-datepicker {
