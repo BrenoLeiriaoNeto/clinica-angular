@@ -151,4 +151,216 @@ describe('AgendamentosService', () => {
 
     expect(service.agendamentos()[0]?.classificacao_triagem).toBe('URGENTE');
   });
+
+  it('carrega médicos ativos, trata erro em loadAgendamentos e filtra solicitações e fila do dia', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(baseNow);
+
+    try {
+      service.loadMedicos().subscribe();
+      const medReq = httpMock.expectOne(
+        (r) =>
+          r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+          r.params.get('role') === 'eq.MEDICO' &&
+          r.params.get('ativo') === 'eq.true',
+      );
+      medReq.flush([
+        {
+          id: 'med-1',
+          nome_completo: 'Dr. Henrique',
+          especialidade: 'Cardiologia',
+          documento: 'CRM-1',
+          ativo: true,
+        },
+      ]);
+      expect(service.medicos().length).toBe(1);
+
+      const solicitacao: Agendamento = {
+        ...mockAgendamento,
+        id: 'ag-sol',
+        status: 'REAGENDAMENTO_SOLICITADO',
+      };
+      const cancelado: Agendamento = {
+        ...mockAgendamento,
+        id: 'ag-canc',
+        status: 'CANCELADO',
+      };
+
+      service.loadAgendamentos().subscribe();
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+        .flush([mockAgendamento, solicitacao, cancelado]);
+
+      expect(service.solicitacoesReagendamento()).toEqual([solicitacao]);
+      expect(service.filaDoDia().map((a) => a.id)).toEqual(['ag-1', 'ag-sol']);
+
+      service.loadAgendamentos().subscribe({ error: () => undefined });
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      expect(service.error()).toBe('Não foi possível carregar a agenda médica.');
+      expect(service.isLoading()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejeita agendamento com campos vazios ou horário em conflito para o mesmo médico', () => {
+    let emptyErr = '';
+    service
+      .agendar(
+        {
+          paciente_id: ' ',
+          medico_id: 'med-1',
+          data_hora_inicio: slot1030.toISOString(),
+          data_hora_fim: slot1100.toISOString(),
+          observacoes: '',
+        },
+        baseNow,
+      )
+      .subscribe({ error: (err: Error) => (emptyErr = err.message) });
+    expect(emptyErr).toContain('Selecione o paciente e o médico');
+
+    service.loadAgendamentos().subscribe();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+      .flush([mockAgendamento]);
+
+    let conflictErr = '';
+    service
+      .agendar(
+        {
+          paciente_id: 'pac-2',
+          medico_id: 'med-1',
+          data_hora_inicio: slot1030.toISOString(),
+          data_hora_fim: slot1100.toISOString(),
+          observacoes: '',
+        },
+        baseNow,
+      )
+      .subscribe({ error: (err: Error) => (conflictErr = err.message) });
+    expect(conflictErr).toContain('já está ocupado');
+  });
+
+  it('reagenda validando regras e conflito, registra triagem, desmarca sem taxa e solicita reagendamento', () => {
+    const slot1400 = new Date(2026, 10, 30, 14, 0, 0);
+    const slot1430 = new Date(2026, 10, 30, 14, 30, 0);
+    const outroAg: Agendamento = {
+      ...mockAgendamento,
+      id: 'ag-2',
+      data_hora_inicio: slot1400.toISOString(),
+      data_hora_fim: slot1430.toISOString(),
+    };
+
+    service.loadAgendamentos().subscribe();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+      .flush([mockAgendamento, outroAg]);
+
+    // Conflito com ag-2 ao tentar reagendar ag-1 para 14:00
+    let conflictErr = '';
+    service
+      .reagendar(
+        'ag-1',
+        {
+          medico_id: 'med-1',
+          data_hora_inicio: slot1400.toISOString(),
+          data_hora_fim: slot1430.toISOString(),
+          motivo_alteracao: 'Troca',
+        },
+        baseNow,
+      )
+      .subscribe({ error: (err: Error) => (conflictErr = err.message) });
+    expect(conflictErr).toContain('já está ocupado');
+
+    // Reagendamento válido para 15:00
+    const slot1500 = new Date(2026, 10, 30, 15, 0, 0);
+    const slot1530 = new Date(2026, 10, 30, 15, 30, 0);
+    service
+      .reagendar(
+        'ag-1',
+        {
+          medico_id: 'med-1',
+          data_hora_inicio: slot1500.toISOString(),
+          data_hora_fim: slot1530.toISOString(),
+          motivo_alteracao: 'Reagendado pela recepção',
+        },
+        baseNow,
+      )
+      .subscribe();
+
+    const reagReq = httpMock.expectOne(
+      (r) =>
+        r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` &&
+        r.method === 'PATCH' &&
+        r.params.get('id') === 'eq.ag-1',
+    );
+    expect(reagReq.request.body.status).toBe('AGENDADO');
+    expect(reagReq.request.body.horario_sugerido_paciente).toBeNull();
+    reagReq.flush([
+      { ...mockAgendamento, data_hora_inicio: slot1500.toISOString(), data_hora_fim: slot1530.toISOString() },
+    ]);
+
+    // Confirmar chegada sem triagem e registrarTriagem isolado
+    service.confirmarChegada('ag-1').subscribe();
+    const checkinReq = httpMock.expectOne(
+      (r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` && r.method === 'PATCH',
+    );
+    expect(checkinReq.request.body).toEqual({ status: 'CONFIRMADO' });
+    checkinReq.flush([{ ...mockAgendamento, status: 'CONFIRMADO' }]);
+
+    service
+      .registrarTriagem('ag-1', { classificacao_triagem: 'EMERGENCIA', notas_triagem: '   ' })
+      .subscribe();
+    const triagemReq = httpMock.expectOne(
+      (r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` && r.method === 'PATCH',
+    );
+    expect(triagemReq.request.body).toEqual({
+      classificacao_triagem: 'EMERGENCIA',
+      notas_triagem: null,
+    });
+    triagemReq.flush([{ ...mockAgendamento, classificacao_triagem: 'EMERGENCIA' }]);
+
+    // Desmarcar dentro do prazo (>= 2h -> CANCELADO, sem taxa)
+    service.desmarcar(mockAgendamento, 'Viagem', baseNow).subscribe();
+    const cancelReq = httpMock.expectOne(
+      (r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` && r.method === 'PATCH',
+    );
+    expect(cancelReq.request.body).toEqual({
+      status: 'CANCELADO',
+      cobrar_taxa_cancelamento: false,
+      motivo_alteracao: 'Viagem',
+    });
+    cancelReq.flush([{ ...mockAgendamento, status: 'CANCELADO' }]);
+
+    // Bloqueia desmarcação de agendamento já concluído
+    let blockErr = '';
+    service
+      .desmarcar({ ...mockAgendamento, status: 'CONCLUIDO' }, 'Motivo', baseNow)
+      .subscribe({ error: (err: Error) => (blockErr = err.message) });
+    expect(blockErr).toContain('não pode ser mais desmarcado');
+
+    // Solicitar reagendamento (motivo curto falha, motivo válido dispara PATCH)
+    let shortReasonErr = '';
+    service
+      .solicitarReagendamento('ag-2', { motivo_alteracao: 'oi', horario_sugerido_paciente: null })
+      .subscribe({ error: (err: Error) => (shortReasonErr = err.message) });
+    expect(shortReasonErr).toContain('mínimo 5 caracteres');
+
+    service
+      .solicitarReagendamento('ag-2', {
+        motivo_alteracao: 'Compromisso familiar',
+        horario_sugerido_paciente: slot1500.toISOString(),
+      })
+      .subscribe();
+    const solReq = httpMock.expectOne(
+      (r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` && r.method === 'PATCH',
+    );
+    expect(solReq.request.body).toEqual({
+      status: 'REAGENDAMENTO_SOLICITADO',
+      motivo_alteracao: 'Compromisso familiar',
+      horario_sugerido_paciente: slot1500.toISOString(),
+    });
+    solReq.flush([{ ...outroAg, status: 'REAGENDAMENTO_SOLICITADO' }]);
+  });
 });

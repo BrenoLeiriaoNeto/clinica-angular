@@ -225,4 +225,112 @@ describe('AgendaPage (Integração)', () => {
     expect(el.textContent).not.toContain('Novo Agendamento');
     expect(el.querySelector('#tab-solicitacoes')).toBeNull();
   });
+
+  it('ordena a Fila do Dia por status e prioridade Manchester, filtra por médico e exibe erros HTTP', () => {
+    vi.useFakeTimers();
+    const mondayAt0800 = new Date(2026, 10, 30, 8, 0, 0);
+    vi.setSystemTime(mondayAt0800);
+
+    try {
+      const todaySlot10 = buildSlotRange(mondayAt0800, '10:00');
+      const todaySlot1030 = buildSlotRange(mondayAt0800, '10:30');
+
+      const agPoucoUrgente: Agendamento = {
+        ...mockAgendamentos[0]!,
+        id: 'ag-verde',
+        medico_id: mockMedico.id,
+        data_hora_inicio: todaySlot10.start.toISOString(),
+        data_hora_fim: todaySlot10.end.toISOString(),
+        status: 'CONFIRMADO',
+        classificacao_triagem: 'POUCO_URGENTE',
+        paciente: {
+          ...mockAgendamentos[0]!.paciente!,
+          nome_completo: 'Paciente Verde',
+        },
+      };
+
+      const agEmergencia: Agendamento = {
+        ...mockAgendamentos[0]!,
+        id: 'ag-vermelho',
+        medico_id: mockMedico2.id,
+        data_hora_inicio: todaySlot1030.start.toISOString(),
+        data_hora_fim: todaySlot1030.end.toISOString(),
+        status: 'CONFIRMADO',
+        classificacao_triagem: 'EMERGENCIA',
+        paciente: {
+          ...mockAgendamentos[0]!.paciente!,
+          nome_completo: 'Paciente Emergencia',
+        },
+      };
+
+      fixture.detectChanges();
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.MEDICO',
+        )
+        .flush(mockMedicos);
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+        .flush([agPoucoUrgente, agEmergencia]);
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.PACIENTE',
+        )
+        .flush([]);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      (el.querySelector('#tab-fila') as HTMLButtonElement).click();
+      fixture.detectChanges();
+
+      const rows = Array.from(el.querySelectorAll('tbody tr'));
+      expect(rows.length).toBe(2);
+      // EMERGENCIA (prioridade 1) deve aparecer antes de POUCO_URGENTE (prioridade 4) mesmo sendo às 10:30
+      expect(rows[0]?.textContent).toContain('Paciente Emergencia');
+      expect(rows[1]?.textContent).toContain('Paciente Verde');
+
+      // Filtra a fila pelo médico 1
+      const queueFilter = el.querySelector('#fila-medico-filter') as HTMLSelectElement;
+      queueFilter.value = mockMedico.id;
+      queueFilter.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+      expect(el.querySelectorAll('tbody tr').length).toBe(1);
+      expect(el.querySelector('tbody')?.textContent).toContain('Paciente Verde');
+
+      // Clica em Atualizar e simula erro HTTP em agendamentos
+      const refreshBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes('Atualizar'),
+      );
+      refreshBtn?.click();
+
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.MEDICO',
+        )
+        .flush(mockMedicos);
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.PACIENTE',
+        )
+        .flush([]);
+      fixture.detectChanges();
+
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+        'Não foi possível carregar a agenda médica.',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

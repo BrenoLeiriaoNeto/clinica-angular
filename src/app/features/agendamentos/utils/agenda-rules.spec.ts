@@ -3,6 +3,9 @@ import {
   CLINIC_SLOT_TEMPLATES,
   generateDaySlots,
   getNextBusinessDay,
+  parseLocalDateKey,
+  toLocalDateKey,
+  toLocalTimeKey,
   validateAppointmentSlot,
   willChargeCancellationFee,
 } from './agenda-rules';
@@ -95,5 +98,25 @@ describe('agenda-rules', () => {
     expect(slot1030?.state).toBe('OCUPADO');
     expect(slot1100?.state).toBe('DISPONIVEL');
     expect(slot1100?.historicoCancelados.length).toBe(1);
+  });
+
+  it('rejeita data inválida (NaN), formata chaves locais e marca todos os slots como FIM_DE_SEMANA aos sábados', () => {
+    expect(validateAppointmentSlot(new Date('invalid'), mondayMorning).valid).toBe(false);
+
+    const parsed = parseLocalDateKey('2026-12-01');
+    expect(toLocalDateKey(parsed)).toBe('2026-12-01');
+    expect(toLocalTimeKey(new Date(2026, 11, 1, 9, 5))).toBe('09:05');
+
+    const sunday = new Date(2026, 10, 29, 10, 0, 0);
+    expect(getNextBusinessDay(sunday).getDate()).toBe(30);
+
+    const saturdaySlots = generateDaySlots(
+      new Date(2026, 10, 28),
+      [],
+      'med-1',
+      new Date(2026, 10, 27, 8, 0, 0),
+    );
+    expect(saturdaySlots.length).toBe(19);
+    expect(saturdaySlots.every((s) => s.state === 'FIM_DE_SEMANA')).toBe(true);
   });
 });
