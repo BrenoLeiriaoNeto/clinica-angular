@@ -1,0 +1,289 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [header]="mode() === 'REAGENDAR' ? 'Reagendar Consulta' : 'Desmarcar Consulta'"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '35rem', maxWidth: '94vw' }"
+>
+  @if (agendamento(); as ag) {
+    <div class="dialog-form">
+      <div class="dialog-form__preview">
+        <div>
+          <strong>{{ ag.paciente?.nome_completo ?? 'Paciente' }}</strong>
+          <div class="dialog-form__hint">
+            Atual: {{ ag.data_hora_inicio | date: 'dd/MM/yyyy HH:mm' }} •
+            {{ ag.medico?.nome_completo ?? 'Médico' }}
+          </div>
+        </div>
+        <app-status-badge [status]="ag.status" />
+      </div>
+
+      @if (ag.status === 'REAGENDAMENTO_SOLICITADO') {
+        <div class="dialog-form__request-box">
+          <strong>Solicitação enviada pelo paciente</strong>
+          <span>Motivo: {{ ag.motivo_alteracao || 'Não informado' }}</span>
+          @if (ag.horario_sugerido_paciente) {
+            <span>
+              Horário sugerido:
+              {{ ag.horario_sugerido_paciente | date: 'dd/MM/yyyy HH:mm' }}
+            </span>
+          }
+        </div>
+      }
+
+      <div
+        class="dialog-form__mode-switch"
+        role="tablist"
+        aria-label="Tipo de alteração"
+      >
+        <button
+          type="button"
+          role="tab"
+          class="dialog-form__mode-btn"
+          [class.dialog-form__mode-btn--active]="mode() === 'REAGENDAR'"
+          [attr.aria-selected]="mode() === 'REAGENDAR'"
+          (click)="switchMode('REAGENDAR')"
+        >
+          <i
+            class="pi pi-calendar"
+            aria-hidden="true"
+          ></i>
+          Reagendar Horário
+        </button>
+        <button
+          type="button"
+          role="tab"
+          class="dialog-form__mode-btn"
+          [class.dialog-form__mode-btn--active]="mode() === 'DESMARCAR'"
+          [class.dialog-form__mode-btn--danger]="mode() === 'DESMARCAR'"
+          [attr.aria-selected]="mode() === 'DESMARCAR'"
+          (click)="switchMode('DESMARCAR')"
+        >
+          <i
+            class="pi pi-times-circle"
+            aria-hidden="true"
+          ></i>
+          Desmarcar Consulta
+        </button>
+      </div>
+
+      @if (submitError()) {
+        <div
+          role="alert"
+          aria-live="assertive"
+        >
+          <p-message
+            severity="error"
+            styleClass="w-full"
+          >
+            {{ submitError()! }}
+          </p-message>
+        </div>
+      }
+
+      @if (mode() === 'REAGENDAR') {
+        <form
+          class="dialog-form"
+          (submit)="onSubmitReagendar($event)"
+          novalidate
+        >
+          <div class="dialog-form__field">
+            <label for="reag-medico">Médico</label>
+            <select
+              id="reag-medico"
+              class="dialog-form__select"
+              [formField]="reagendarForm.medico_id"
+            >
+              @for (med of medicos(); track med.id) {
+                <option [value]="med.id">{{ med.nome_completo }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="dialog-form__row">
+            <div class="dialog-form__field">
+              <label for="reag-data">Nova Data (Seg a Sex)</label>
+              <input
+                pInputText
+                id="reag-data"
+                type="date"
+                [min]="todayKey"
+                [formField]="reagendarForm.data"
+                [attr.aria-invalid]="
+                  reagendarForm.data().touched() && reagendarForm.data().invalid() ? 'true' : null
+                "
+                [attr.aria-describedby]="
+                  reagendarForm.data().touched() && reagendarForm.data().invalid()
+                    ? 'reag-data-err'
+                    : null
+                "
+              />
+              @if (reagendarForm.data().touched() && reagendarForm.data().invalid()) {
+                <span
+                  id="reag-data-err"
+                  class="dialog-form__error"
+                >
+                  {{ reagendarForm.data().errors()[0]?.message }}
+                </span>
+              }
+            </div>
+
+            <div class="dialog-form__field">
+              <label for="reag-hora">Novo Horário</label>
+              <select
+                id="reag-hora"
+                class="dialog-form__select"
+                [formField]="reagendarForm.hora_inicio"
+                [attr.aria-invalid]="
+                  reagendarForm.hora_inicio().touched() && reagendarForm.hora_inicio().invalid()
+                    ? 'true'
+                    : null
+                "
+                [attr.aria-describedby]="
+                  reagendarForm.hora_inicio().touched() && reagendarForm.hora_inicio().invalid()
+                    ? 'reag-hora-err'
+                    : null
+                "
+              >
+                <option
+                  value=""
+                  disabled
+                >
+                  Selecione um horário livre
+                </option>
+                @for (slot of slotsDisponiveis(); track slot.key) {
+                  <option
+                    [value]="slot.horaInicio"
+                    [disabled]="slot.state !== 'DISPONIVEL'"
+                  >
+                    {{ slot.horaInicio }} – {{ slot.horaFim }}
+                    @if (slot.state === 'OCUPADO') {
+                      (Ocupado)
+                    } @else if (slot.state === 'INDISPONIVEL_ANTECEDENCIA') {
+                      (Antecedência &lt; 2h)
+                    }
+                  </option>
+                }
+              </select>
+              @if (reagendarForm.hora_inicio().touched() && reagendarForm.hora_inicio().invalid()) {
+                <span
+                  id="reag-hora-err"
+                  class="dialog-form__error"
+                >
+                  {{ reagendarForm.hora_inicio().errors()[0]?.message }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="dialog-form__field">
+            <label for="reag-motivo">Observação / Motivo do Reagendamento</label>
+            <textarea
+              id="reag-motivo"
+              class="dialog-form__textarea"
+              rows="2"
+              [formField]="reagendarForm.motivo_alteracao"
+              placeholder="Ex: Novo horário combinado com o paciente via recepção"
+            ></textarea>
+          </div>
+
+          <div class="dialog-form__actions">
+            <p-button
+              type="button"
+              label="Fechar"
+              severity="secondary"
+              [text]="true"
+              [disabled]="isSubmitting()"
+              (onClick)="onClose()"
+            />
+            <p-button
+              type="submit"
+              label="Salvar Novo Horário"
+              icon="pi pi-check"
+              [loading]="isSubmitting()"
+              [disabled]="reagendarForm().invalid() || isSubmitting()"
+            />
+          </div>
+        </form>
+      } @else {
+        <form
+          class="dialog-form"
+          (submit)="onSubmitDesmarcar($event)"
+          novalidate
+        >
+          @if (willChargeFee()) {
+            <p-message
+              severity="warn"
+              styleClass="w-full"
+            >
+              Atenção: faltam menos de 2 horas para a consulta. Conforme regra da clínica, o
+              desmarque será registrado como Falta Cobrada.
+            </p-message>
+          } @else {
+            <p-message
+              severity="info"
+              styleClass="w-full"
+            >
+              Cancelamento dentro do prazo (mínimo 2h de antecedência): sem cobrança de taxa e com
+              liberação imediata do horário.
+            </p-message>
+          }
+
+          <div class="dialog-form__field">
+            <label for="desc-motivo">Motivo da Desmarcação</label>
+            <textarea
+              id="desc-motivo"
+              class="dialog-form__textarea"
+              rows="3"
+              [formField]="desmarcarForm.motivo_alteracao"
+              placeholder="Descreva o motivo informado pelo paciente ou pela recepção..."
+              [attr.aria-invalid]="
+                desmarcarForm.motivo_alteracao().touched() &&
+                desmarcarForm.motivo_alteracao().invalid()
+                  ? 'true'
+                  : null
+              "
+              [attr.aria-describedby]="
+                desmarcarForm.motivo_alteracao().touched() &&
+                desmarcarForm.motivo_alteracao().invalid()
+                  ? 'desc-motivo-err'
+                  : null
+              "
+            ></textarea>
+            @if (
+              desmarcarForm.motivo_alteracao().touched() &&
+              desmarcarForm.motivo_alteracao().invalid()
+            ) {
+              <span
+                id="desc-motivo-err"
+                class="dialog-form__error"
+              >
+                {{ desmarcarForm.motivo_alteracao().errors()[0]?.message }}
+              </span>
+            }
+          </div>
+
+          <div class="dialog-form__actions">
+            <p-button
+              type="button"
+              label="Voltar"
+              severity="secondary"
+              [text]="true"
+              [disabled]="isSubmitting()"
+              (onClick)="onClose()"
+            />
+            <p-button
+              type="submit"
+              [label]="willChargeFee() ? 'Registrar Falta Cobrada' : 'Confirmar Cancelamento'"
+              icon="pi pi-times"
+              severity="danger"
+              [loading]="isSubmitting()"
+              [disabled]="desmarcarForm().invalid() || isSubmitting()"
+            />
+          </div>
+        </form>
+      }
+    </div>
+  }
+</p-dialog>
