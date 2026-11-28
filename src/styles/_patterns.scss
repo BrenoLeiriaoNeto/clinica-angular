@@ -5,7 +5,7 @@
   background: $surface-card;
   border: 1px solid $surface-border;
   border-radius: $radius-lg;
-  padding: $space-md$space-lg;
+  padding: $space-md $space-lg;
   display: flex;
   flex-direction: column;
   gap: $space-xs;
@@ -217,7 +217,7 @@
 }
 
 .state-box {
-  padding: $space-2xl$space-md;
+  padding: $space-2xl $space-md;
   text-align: center;
   color: $text-muted;
   display: flex;
