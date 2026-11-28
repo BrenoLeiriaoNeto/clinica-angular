@@ -5,8 +5,15 @@
   aria-label="Menu lateral do sistema"
 >
   <div class="sidebar__mobile-header">
-    <a [routerLink]="homeRoute()" (click)="onNavigate()" class="sidebar__brand">
-      <i class="pi pi-heart" aria-hidden="true"></i>
+    <a
+      [routerLink]="homeRoute()"
+      (click)="onNavigate()"
+      class="sidebar__brand"
+    >
+      <i
+        class="pi pi-heart"
+        aria-hidden="true"
+      ></i>
       <span>MediCore ERP</span>
     </a>
 
@@ -22,8 +29,15 @@
   </div>
 
   @if (currentUser(); as user) {
-    <div class="sidebar__profile" aria-label="Perfil autenticado">
-      <p-tag [value]="roleLabel()" severity="info" class="sidebar__role-tag" />
+    <div
+      class="sidebar__profile"
+      aria-label="Perfil autenticado"
+    >
+      <p-tag
+        [value]="roleLabel()"
+        severity="info"
+        class="sidebar__role-tag"
+      />
       <strong class="sidebar__user-name">{{ user.fullName }}</strong>
       @if (user.document) {
         <span class="sidebar__user-doc">{{ user.document }}</span>
@@ -31,7 +45,10 @@
     </div>
   }
 
-  <nav class="sidebar__nav" aria-label="Navegação principal">
+  <nav
+    class="sidebar__nav"
+    aria-label="Navegação principal"
+  >
     <ul class="sidebar__list">
       @for (item of visibleNavItems(); track item.route) {
         <li>
@@ -43,7 +60,10 @@
             class="sidebar__link"
             (click)="onNavigate()"
           >
-            <i [class]="item.icon" aria-hidden="true"></i>
+            <i
+              [class]="item.icon"
+              aria-hidden="true"
+            ></i>
             <span>{{ item.label }}</span>
           </a>
         </li>
