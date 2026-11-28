@@ -109,7 +109,7 @@ export class ThemeService {
     this.fallbackTimer = setTimeout(() => {
       root.classList.remove('theme-transition-fallback');
       this.fallbackTimer = null;
-    }, 320);
+    }, 600);
   }
 
   private applyTheme(dark: boolean): void {

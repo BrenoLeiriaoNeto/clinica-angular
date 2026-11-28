@@ -49,7 +49,7 @@ interface DesmarcarFormModel {
 @Component({
   selector: 'app-reagendar-desmarcar-dialog',
   templateUrl: './reagendar-desmarcar-dialog.html',
-  styleUrl: '../agenda-dialog.css',
+  styleUrl: '../agenda-dialog.scss',
   imports: [Button, FormField, Message, DatePipe, InputText, StatusBadge, Dialog],
 })
 export class ReagendarDesmarcarDialog {

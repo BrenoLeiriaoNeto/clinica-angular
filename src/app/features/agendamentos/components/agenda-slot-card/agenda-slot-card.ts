@@ -7,7 +7,7 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
   selector: 'app-agenda-slot-card',
   imports: [Button, StatusBadge],
   templateUrl: './agenda-slot-card.html',
-  styleUrl: './agenda-slot-card.css',
+  styleUrl: './agenda-slot-card.scss',
 })
 export class AgendaSlotCard {
   readonly slot = input.required<AgendaSlot>();

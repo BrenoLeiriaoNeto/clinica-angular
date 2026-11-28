@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  model,
   output,
   signal,
 } from '@angular/core';
@@ -48,7 +49,7 @@ export class AgendamentoFormDialog {
   private readonly agendamentosService = inject(AgendamentosService);
   private readonly messageService = inject(MessageService);
 
-  readonly visible = signal<boolean>(false);
+  readonly visible = model<boolean>(false);
   readonly medicos = input.required<MedicoResumo[]>();
   readonly pacientes = input.required<Paciente[]>();
   readonly agendamentos = input.required<Agendamento[]>();

@@ -77,9 +77,56 @@
   --app-status-success: #4ade80;
 }
 
+:root .p-datepicker {
+  --p-datepicker-panel-background: var(--app-surface-card);
+  --p-datepicker-panel-border-color: var(--app-surface-border);
+  --p-datepicker-panel-color: var(--app-text-color);
+
+  --p-datepicker-header-background: var(--app-surface-card);
+  --p-datepicker-header-border-color: var(--app-surface-border);
+  --p-datepicker-header-color: var(--app-text-color);
+
+  --p-datepicker-select-month-color: var(--app-text-color);
+  --p-datepicker-select-year-color: var(--app-text-color);
+  --p-datepicker-select-month-hover-background: var(--app-surface-subtle);
+  --p-datepicker-select-year-hover-background: var(--app-surface-subtle);
+  --p-datepicker-select-month-hover-color: var(--app-text-color);
+  --p-datepicker-select-year-hover-color: var(--app-text-color);
+
+  --p-datepicker-week-day-color: var(--app-text-muted);
+  --p-datepicker-date-color: var(--app-text-color);
+  --p-datepicker-date-hover-background: var(--app-surface-subtle);
+  --p-datepicker-date-hover-color: var(--app-text-color);
+  --p-datepicker-date-selected-background: var(--app-primary-color);
+  --p-datepicker-date-selected-color: #ffffff;
+  --p-datepicker-today-background: var(--app-surface-subtle);
+  --p-datepicker-today-color: var(--app-primary-color);
+}
+
+:root.app-dark .p-datepicker {
+  --p-datepicker-date-selected-color: #090d16;
+}
+
+html:root.app-dark {
+  --p-content-background: var(--app-surface-card);
+  --p-content-hover-background: var(--app-surface-subtle);
+  --p-content-border-color: var(--app-surface-border);
+  --p-content-color: var(--app-text-color);
+  --p-text-color: var(--app-text-color);
+  --p-text-muted-color: var(--app-text-muted);
+  --p-primary-color: var(--app-primary-color);
+  --p-primary-contrast-color: #090d16;
+  --p-form-field-background: var(--app-surface-card);
+  --p-form-field-border-color: var(--app-surface-border);
+  --p-form-field-color: var(--app-text-color);
+  --p-dialog-background: var(--app-surface-card);
+  --p-dialog-border-color: var(--app-surface-border);
+  --p-dialog-color: var(--app-text-color);
+}
+
 ::view-transition-old(root),
 ::view-transition-new(root) {
-  animation-duration: 0.35s;
+  animation-duration: 0.6s;
   animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 }
 
@@ -95,7 +142,7 @@
 
 :root.theme-transition-radial::view-transition-new(root) {
   z-index: 9999;
-  animation: theme-radial-reveal 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: theme-radial-reveal 0.75s cubic-bezier(0.4, 0, 0.2, 1) both;
 }
 
 @keyframes theme-radial-reveal {
@@ -114,10 +161,10 @@
 :root.theme-transition-fallback .kpi-card,
 :root.theme-transition-fallback .topbar__pill {
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease,
-    border-color 0.3s ease,
-    box-shadow 0.3s ease;
+    background-color 0.55s ease,
+    color 0.55s ease,
+    border-color 0.55s ease,
+    box-shadow 0.55s ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
