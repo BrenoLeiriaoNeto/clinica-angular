@@ -1,0 +1,74 @@
+<article
+  class="doctor-card"
+  [class.doctor-card--live]="isBusyNow()"
+>
+  <div class="doctor-card__header">
+    <div>
+      <h3 class="doctor-card__name">{{ summary().medico.nome_completo }}</h3>
+      <span class="doctor-card__specialty">
+        {{ summary().medico.especialidade || 'Clínica Geral' }}
+      </span>
+    </div>
+
+    <span
+      class="doctor-card__badge"
+      [class.doctor-card__badge--live]="isBusyNow()"
+      [class.doctor-card__badge--waiting]="!isBusyNow() && summary().aguardandoCount > 0"
+    >
+      @if (isBusyNow()) {
+        Em atendimento
+      } @else if (summary().aguardandoCount > 0) {
+        {{ summary().aguardandoCount }} aguardando
+      } @else {
+        Disponível
+      }
+    </span>
+  </div>
+
+  <div class="doctor-card__status">
+    @if (summary().emAtendimento; as current) {
+      <span class="doctor-card__status-label">No consultório agora:</span>
+      <strong>{{ current.paciente?.nome_completo ?? 'Paciente' }}</strong>
+    } @else if (summary().proximoAgendamento; as next) {
+      <span class="doctor-card__status-label">Próximo horário:</span>
+      <strong>
+        {{ next.data_hora_inicio | date: 'HH:mm' }} —
+        {{ next.paciente?.nome_completo ?? 'Paciente' }}
+      </strong>
+    } @else {
+      <span class="doctor-card__status-label">Sem atendimentos pendentes hoje</span>
+    }
+  </div>
+
+  <div class="doctor-card__occupancy">
+    <div class="doctor-card__occupancy-meta">
+      <span>Ocupação hoje</span>
+      <strong>{{ summary().ocupados }} / {{ summary().totalSlots }} horários</strong>
+    </div>
+    <div
+      class="doctor-card__bar"
+      role="progressbar"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="summary().ocupacaoPercent"
+      [attr.aria-label]="progressAriaLabel()"
+    >
+      <div
+        class="doctor-card__bar-fill"
+        [style.width.%]="summary().ocupacaoPercent"
+      ></div>
+    </div>
+  </div>
+
+  <a
+    class="doctor-card__link"
+    [routerLink]="['/agendamentos']"
+    [queryParams]="{ medicoId: summary().medico.id }"
+  >
+    <span>Abrir agenda completa</span>
+    <i
+      class="pi pi-arrow-right"
+      aria-hidden="true"
+    ></i>
+  </a>
+</article>
