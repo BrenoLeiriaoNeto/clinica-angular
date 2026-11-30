@@ -1,0 +1,181 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.shift-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-sm;
+
+  &__detail {
+    font-size: 0.85rem;
+    color: $text-muted;
+  }
+}
+
+.shift-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid $surface-border;
+  background: $surface-card;
+  color: $text-color;
+
+  &__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+
+  &--active {
+    color: var(--app-status-success);
+    border-color: color-mix(in srgb, var(--app-status-success) 45%, transparent);
+    background: color-mix(in srgb, var(--app-status-success) 10%, transparent);
+  }
+
+  &--break {
+    color: var(--app-status-warn);
+    border-color: color-mix(in srgb, var(--app-status-warn) 45%, transparent);
+    background: color-mix(in srgb, var(--app-status-warn) 10%, transparent);
+  }
+
+  &--closed {
+    color: $text-muted;
+    background: var(--app-surface-subtle);
+  }
+}
+
+.doctor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(280px, 1fr);
+  gap: $space-lg;
+  align-items: start;
+
+  @include respond-down(lg) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.doctor-main {
+  display: flex;
+  flex-direction: column;
+  gap: $space-lg;
+}
+
+.timeline-list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+}
+
+.spotlight-card {
+  border-left: 4px solid $primary-color;
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-sm;
+  }
+
+  &__eyebrow {
+    display: block;
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $primary-color;
+    margin-bottom: 0.2rem;
+  }
+
+  &__patient {
+    margin: 0;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: $text-color;
+  }
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-xs;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-md;
+    font-size: 0.86rem;
+    color: $text-muted;
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+
+    i {
+      color: $primary-color;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+}
+
+.shortcut-item {
+  display: flex;
+  align-items: flex-start;
+  gap: $space-sm;
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+
+  i {
+    font-size: 1.1rem;
+    color: $primary-color;
+    margin-top: 0.15rem;
+  }
+
+  strong {
+    display: block;
+    font-size: 0.9rem;
+    color: $text-color;
+  }
+
+  span {
+    display: block;
+    font-size: 0.78rem;
+    color: $text-muted;
+  }
+
+  &:hover {
+    border-color: $primary-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+}

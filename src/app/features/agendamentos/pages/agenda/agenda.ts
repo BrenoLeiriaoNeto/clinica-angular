@@ -3,6 +3,7 @@ import {
   computed,
   DestroyRef,
   inject,
+  input,
   linkedSignal,
   OnInit,
   signal,
@@ -93,6 +94,8 @@ export class AgendaPage implements OnInit {
   protected readonly selectedAgendamento = signal<Agendamento | null>(null);
   protected readonly alteracaoInitialMode = signal<AlteracaoAgendaMode>('REAGENDAR');
 
+  readonly medicoId = input<string | undefined>(undefined);
+
   protected readonly isRecepcionista = computed(() =>
     this.authService.hasAnyRole(['RECEPCIONISTA']),
   );
@@ -100,22 +103,40 @@ export class AgendaPage implements OnInit {
   protected readonly isMedico = computed(() => this.authService.hasAnyRole(['MEDICO']));
 
   protected readonly selectedMedicoId = linkedSignal<
-    { isMedico: boolean; userId: string | null; medicos: MedicoResumo[] },
+    {
+      isMedico: boolean;
+      userId: string | null;
+      medicos: MedicoResumo[];
+      queryMedicoId: string | undefined;
+    },
     string | null
   >({
     source: () => ({
       isMedico: this.isMedico(),
       userId: this.authService.currentUser()?.id ?? null,
       medicos: this.agendamentosService.medicos(),
+      queryMedicoId: this.medicoId(),
     }),
     computation: (src, previous) => {
       if (src.isMedico) {
         return src.userId;
       }
+
       const prevId = previous?.value ?? null;
+      const prevQuery = previous?.source.queryMedicoId;
+
+      if (
+        src.queryMedicoId &&
+        src.medicos.some((m) => m.id === src.queryMedicoId) &&
+        (!prevId || src.queryMedicoId !== prevQuery)
+      ) {
+        return src.queryMedicoId;
+      }
+
       if (prevId && src.medicos.some((m) => m.id === prevId)) {
         return prevId;
       }
+
       return src.medicos[0]?.id ?? null;
     },
   });

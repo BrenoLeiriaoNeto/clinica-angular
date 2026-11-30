@@ -22,10 +22,12 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: {
           roles: ['RECEPCIONISTA', 'MEDICO'],
+          breadcrumb: 'Dashboard',
           title: 'Dashboard Clínico',
           description: 'Visão geral de atendimentos do dia, indicadores e status da agenda.',
         },
-        loadComponent: loadPlaceholder,
+        loadChildren: () =>
+          import('./features/dashboard/dashboard.routes').then((m) => m.dashboardRoutes),
       },
       {
         path: 'agendamentos',
