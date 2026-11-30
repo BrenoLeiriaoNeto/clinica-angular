@@ -150,4 +150,149 @@ describe('PacientesService', () => {
     expect(service.pacientes()[0]?.ativo).toBe(false);
     expect(service.pacientesInativos().length).toBe(1);
   });
+
+  it('calcula novosNoMes corretamente e define erro quando loadPacientes falha', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 28, 10, 0, 0)); // Novembro/2026
+
+    try {
+      const mesAnterior: Paciente = {
+        ...mockLucas,
+        id: 'pac-old',
+        criado_em: '2026-10-10T10:00:00Z',
+      };
+
+      service.loadPacientes().subscribe();
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+        .flush([mockLucas, mesAnterior]);
+
+      expect(service.novosNoMes()).toBe(1);
+
+      service.loadPacientes().subscribe({ error: () => undefined });
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+        .flush({}, { status: 500, statusText: 'Server Error' });
+
+      expect(service.error()).toBe('Não foi possível carregar o cadastro de pacientes.');
+      expect(service.isLoading()).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rejeita nome curto, e-mail, telefone e senha inválidos ao criar paciente', () => {
+    const validBase = {
+      nome_completo: 'Ana Paula Silva',
+      email: 'ana@medicore.com',
+      documento: '52998224725',
+      data_nascimento: '1992-08-15',
+      telefone: '11987654321',
+      senha_inicial: 'Clinica@2026',
+    };
+
+    const cases: [Partial<typeof validBase>, string][] = [
+      [{ nome_completo: 'Ab' }, 'mínimo 3 caracteres'],
+      [{ email: 'invalido' }, 'e-mail válido'],
+      [{ telefone: '1199' }, 'telefone válido'],
+      [{ senha_inicial: '123' }, 'mínimo 6 caracteres'],
+    ];
+
+    for (const [override, expected] of cases) {
+      let msg = '';
+      service
+        .criar({ ...validBase, ...override })
+        .subscribe({ error: (err: Error) => (msg = err.message) });
+      expect(msg).toContain(expected);
+    }
+
+    httpMock.expectNone(`${environment.supabaseUrl}/rest/v1/rpc/cadastrar_paciente`);
+  });
+
+  it('valida e atualiza paciente aceitando CPF mascarado e buscando agendamentos por paciente', () => {
+    let invalidNameErr = '';
+    service
+      .atualizar(mockLucas.id, {
+        nome_completo: 'Lu',
+        documento: '***.482.910-**',
+        data_nascimento: '1994-05-18',
+        telefone: '(11) 99123-4567',
+      })
+      .subscribe({ error: (err: Error) => (invalidNameErr = err.message) });
+    expect(invalidNameErr).toContain('mínimo 3 caracteres');
+
+    let invalidCpfErr = '';
+    service
+      .atualizar(mockLucas.id, {
+        nome_completo: 'Lucas Mendes',
+        documento: '111.111.111-11',
+        data_nascimento: '1994-05-18',
+        telefone: '(11) 99123-4567',
+      })
+      .subscribe({ error: (err: Error) => (invalidCpfErr = err.message) });
+    expect(invalidCpfErr).toContain('CPF válido');
+
+    let invalidDateErr = '';
+    service
+      .atualizar(mockLucas.id, {
+        nome_completo: 'Lucas Mendes',
+        documento: '***.482.910-**',
+        data_nascimento: '2099-01-01',
+        telefone: '(11) 99123-4567',
+      })
+      .subscribe({ error: (err: Error) => (invalidDateErr = err.message) });
+    expect(invalidDateErr).toContain('data de nascimento');
+
+    let invalidPhoneErr = '';
+    service
+      .atualizar(mockLucas.id, {
+        nome_completo: 'Lucas Mendes',
+        documento: '***.482.910-**',
+        data_nascimento: '1994-05-18',
+        telefone: '123',
+      })
+      .subscribe({ error: (err: Error) => (invalidPhoneErr = err.message) });
+    expect(invalidPhoneErr).toContain('telefone válido');
+
+    service.loadPacientes().subscribe();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+      .flush([mockLucas]);
+
+    service
+      .atualizar(mockLucas.id, {
+        nome_completo: 'Lucas Mendes Atualizado',
+        documento: '***.482.910-**',
+        data_nascimento: '',
+        telefone: '',
+      })
+      .subscribe();
+
+    const patchReq = httpMock.expectOne(
+      (r) =>
+        r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+        r.method === 'PATCH' &&
+        r.params.get('id') === `eq.${mockLucas.id}`,
+    );
+    expect(patchReq.request.body).toEqual({
+      nome_completo: 'Lucas Mendes Atualizado',
+      documento: '***.482.910-**',
+      data_nascimento: null,
+      telefone: null,
+    });
+    patchReq.flush([{ ...mockLucas, nome_completo: 'Lucas Mendes Atualizado' }]);
+    expect(service.pacientes()[0]?.nome_completo).toBe('Lucas Mendes Atualizado');
+
+    let historyCount = 0;
+    service.loadAgendamentosDoPaciente(mockLucas.id).subscribe((items) => {
+      historyCount = items.length;
+    });
+    const agReq = httpMock.expectOne(
+      (r) =>
+        r.url === `${environment.supabaseUrl}/rest/v1/agendamentos` &&
+        r.params.get('paciente_id') === `eq.${mockLucas.id}`,
+    );
+    agReq.flush([]);
+    expect(historyCount).toBe(0);
+  });
 });

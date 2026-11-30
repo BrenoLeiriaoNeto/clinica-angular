@@ -1,0 +1,92 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.slot-card {
+  display: grid;
+  grid-template-columns: 78px 1fr auto;
+  align-items: center;
+  gap: $space-md;
+  padding: 0.65rem $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: $surface-card;
+  transition: border-color 0.15s ease;
+
+  @include respond-down(sm) {
+    grid-template-columns: 1fr;
+    gap: $space-xs;
+  }
+
+  &--available {
+    border-left: 4px solid var(--app-status-success);
+  }
+
+  &--occupied {
+    border-left: 4px solid $primary-color;
+    background: var(--app-surface-subtle);
+  }
+
+  &--blocked {
+    background: var(--app-surface-subtle);
+    border-style: dashed;
+  }
+
+  &__time {
+    display: flex;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      font-size: 0.95rem;
+      color: $text-color;
+    }
+
+    span {
+      font-size: 0.76rem;
+      color: $text-muted;
+    }
+  }
+
+  &__body {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-xs;
+  }
+
+  &__patient {
+    font-size: 0.94rem;
+    color: $text-color;
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 0.8rem;
+    color: $text-muted;
+  }
+
+  &__free {
+    font-size: 0.86rem;
+    font-weight: 500;
+    color: var(--app-status-success);
+  }
+
+  &__blocked-msg {
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.2rem;
+  }
+}

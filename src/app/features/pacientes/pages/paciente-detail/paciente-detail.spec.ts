@@ -101,4 +101,31 @@ describe('PacienteDetailPage (Integração)', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Paciente não encontrado');
   });
+
+  it('exibe estado vazio e alerta de erro quando falha ao carregar histórico de agendamentos', () => {
+    fixture.componentRef.setInput('id', 'pac-1');
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+      .flush([{ ...mockLucas, data_nascimento: null, telefone: null }]);
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+      .flush({}, { status: 500, statusText: 'Server Error' });
+
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não foi possível carregar o histórico de agendamentos.',
+    );
+
+    const editBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Editar Cadastro'),
+    );
+    editBtn?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Editar Paciente');
+  });
 });

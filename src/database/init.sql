@@ -67,6 +67,17 @@ CREATE TYPE public.receituario_status AS ENUM (
 EXCEPTION WHEN duplicate_object THEN NULL;
 END $$;
 
+DO $$ BEGIN
+CREATE TYPE public.triagem_nivel AS ENUM (
+  'EMERGENCIA',
+  'MUITO_URGENTE',
+  'URGENTE',
+  'POUCO_URGENTE',
+  'NAO_URGENTE'
+);
+EXCEPTION WHEN duplicate_object THEN NULL;
+END $$;
+
 -- ============================================================================
 -- 3. TABELAS PRINCIPAIS (IF NOT EXISTS)
 -- ============================================================================
@@ -144,6 +155,14 @@ CREATE TABLE IF NOT EXISTS public.agendamentos (
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_horario_valido CHECK (data_hora_fim > data_hora_inicio)
   );
+
+ALTER TABLE public.agendamentos
+  ADD COLUMN IF NOT EXISTS classificacao_triagem public.triagem_nivel,
+  ADD COLUMN IF NOT EXISTS notas_triagem TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_agendamentos_medico_horario_ativo
+  ON public.agendamentos (medico_id, data_hora_inicio)
+  WHERE status NOT IN ('CANCELADO', 'FALTA_COBRADA');
 
 -- 3.6 Consultas e Diagnósticos Clínicos
 CREATE TABLE IF NOT EXISTS public.consultas (
@@ -576,6 +595,101 @@ CREATE TRIGGER trg_medicamentos_auditar_saldo_inicial
   AFTER INSERT ON public.medicamentos
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_auditar_saldo_inicial_medicamento();
+
+-- 4.10 Trigger de Regras de Negócio da Agenda Médica
+CREATE OR REPLACE FUNCTION public.fn_validar_regras_agendamento()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_inicio_local TIMESTAMP;
+  v_fim_local TIMESTAMP;
+  v_dia_semana INTEGER;
+  v_hora_inicio TIME;
+  v_hora_fim TIME;
+  v_validar_slot BOOLEAN := FALSE;
+BEGIN
+  NEW.atualizado_em := NOW();
+
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND public.current_app_role() = 'PACIENTE' THEN
+    IF NEW.paciente_id IS DISTINCT FROM OLD.paciente_id
+       OR NEW.medico_id IS DISTINCT FROM OLD.medico_id
+       OR NEW.data_hora_inicio IS DISTINCT FROM OLD.data_hora_inicio
+       OR NEW.data_hora_fim IS DISTINCT FROM OLD.data_hora_fim
+       OR NEW.classificacao_triagem IS DISTINCT FROM OLD.classificacao_triagem
+       OR NEW.notas_triagem IS DISTINCT FROM OLD.notas_triagem THEN
+      RAISE EXCEPTION 'Pacientes não podem alterar dados internos, horário ou triagem diretamente.';
+    END IF;
+
+    IF NEW.status NOT IN ('REAGENDAMENTO_SOLICITADO', 'CANCELADO', 'FALTA_COBRADA') THEN
+      RAISE EXCEPTION 'Ação não permitida para o perfil Paciente.';
+    END IF;
+  END IF;
+
+  IF TG_OP = 'INSERT' THEN
+    v_validar_slot := TRUE;
+  ELSIF TG_OP = 'UPDATE' AND (
+    NEW.data_hora_inicio IS DISTINCT FROM OLD.data_hora_inicio
+    OR NEW.data_hora_fim IS DISTINCT FROM OLD.data_hora_fim
+    OR NEW.medico_id IS DISTINCT FROM OLD.medico_id
+  ) THEN
+    v_validar_slot := TRUE;
+  END IF;
+
+  IF v_validar_slot THEN
+    v_inicio_local := NEW.data_hora_inicio AT TIME ZONE 'America/Sao_Paulo';
+    v_fim_local := NEW.data_hora_fim AT TIME ZONE 'America/Sao_Paulo';
+    v_dia_semana := EXTRACT(ISODOW FROM v_inicio_local);
+    v_hora_inicio := v_inicio_local::time;
+    v_hora_fim := v_fim_local::time;
+
+    IF v_dia_semana IN (6, 7) THEN
+      RAISE EXCEPTION 'Não há atendimento médico aos finais de semana (sábado e domingo).';
+    END IF;
+
+    IF v_inicio_local::date <> v_fim_local::date THEN
+      RAISE EXCEPTION 'O agendamento deve iniciar e terminar no mesmo dia.';
+    END IF;
+
+    IF NOT (
+      (v_hora_inicio >= TIME '08:00' AND v_hora_fim <= TIME '12:00')
+      OR
+      (v_hora_inicio >= TIME '13:30' AND v_hora_fim <= TIME '19:00')
+    ) THEN
+      RAISE EXCEPTION 'Horário fora do expediente clínico (08:00–12:00 e 13:30–19:00).';
+    END IF;
+
+    IF NEW.data_hora_inicio < NOW() + INTERVAL '2 hours' THEN
+      RAISE EXCEPTION 'Agendamentos devem ser realizados com, no mínimo, 2 horas de antecedência.';
+    END IF;
+  END IF;
+
+  -- Regra de desmarcação: menos de 2h de antecedência aplica cobrança (FALTA_COBRADA)
+  IF TG_OP = 'UPDATE'
+     AND NEW.status IN ('CANCELADO', 'FALTA_COBRADA')
+     AND OLD.status NOT IN ('CANCELADO', 'FALTA_COBRADA') THEN
+    IF OLD.data_hora_inicio < NOW() + INTERVAL '2 hours' THEN
+      NEW.cobrar_taxa_cancelamento := TRUE;
+      NEW.status := 'FALTA_COBRADA';
+    ELSE
+      NEW.cobrar_taxa_cancelamento := FALSE;
+      NEW.status := 'CANCELADO';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_agendamentos_regras ON public.agendamentos;
+CREATE TRIGGER trg_agendamentos_regras
+  BEFORE INSERT OR UPDATE ON public.agendamentos
+  FOR EACH ROW
+  EXECUTE FUNCTION public.fn_validar_regras_agendamento();
 
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO

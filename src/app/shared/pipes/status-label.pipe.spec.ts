@@ -15,6 +15,13 @@ describe('StatusLabelPipe', () => {
     ['CANCELADO', 'Cancelado', 'secondary'],
     ['ATIVO', 'Ativo', 'success'],
     ['INATIVO', 'Descontinuado', 'secondary'],
+    ['CADASTRO_INATIVO', 'Inativo', 'secondary'],
+    ['AGENDADO', 'Agendado', 'info'],
+    ['CONFIRMADO', 'Confirmado', 'success'],
+    ['EM_ATENDIMENTO', 'Em Atendimento', 'warn'],
+    ['CONCLUIDO', 'Concluído', 'success'],
+    ['FALTA_COBRADA', 'Falta Cobrada', 'danger'],
+    ['REAGENDAMENTO_SOLICITADO', 'Reagendamento Solicitado', 'warn'],
   ])('maps %s to label "%s" and severity "%s"', (status, expectedLabel, expectedSeverity) => {
     expect(pipe.transform(status)).toBe(expectedLabel);
     expect(getStatusSeverity(status)).toBe(expectedSeverity);

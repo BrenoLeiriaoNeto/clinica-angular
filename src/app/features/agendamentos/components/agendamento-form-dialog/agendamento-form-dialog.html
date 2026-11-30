@@ -1,0 +1,219 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  header="Novo Agendamento Médico"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '36rem', maxWidth: '94vw' }"
+>
+  @if (submitError()) {
+    <div
+      role="alert"
+      aria-live="assertive"
+      class="mb-md"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ submitError()! }}
+      </p-message>
+    </div>
+  }
+
+  <form
+    class="dialog-form"
+    (submit)="onSubmit($event)"
+    novalidate
+  >
+    <div class="dialog-form__field">
+      <label for="ag-paciente">Paciente</label>
+      <select
+        id="ag-paciente"
+        class="dialog-form__select"
+        [formField]="agendamentoForm.paciente_id"
+        [attr.aria-invalid]="
+          agendamentoForm.paciente_id().touched() && agendamentoForm.paciente_id().invalid()
+            ? 'true'
+            : null
+        "
+        [attr.aria-describedby]="
+          agendamentoForm.paciente_id().touched() && agendamentoForm.paciente_id().invalid()
+            ? 'ag-paciente-err'
+            : null
+        "
+      >
+        <option
+          value=""
+          disabled
+        >
+          Selecione um paciente ativo
+        </option>
+        @for (pac of pacientesAtivos(); track pac.id) {
+          <option [value]="pac.id">
+            {{ pac.nome_completo }} ({{ pac.documento || pac.email }})
+          </option>
+        }
+      </select>
+      @if (agendamentoForm.paciente_id().touched() && agendamentoForm.paciente_id().invalid()) {
+        <span
+          id="ag-paciente-err"
+          class="dialog-form__error"
+        >
+          {{ agendamentoForm.paciente_id().errors()[0]?.message }}
+        </span>
+      }
+    </div>
+
+    <div class="dialog-form__field">
+      <label for="ag-medico">Médico</label>
+      <select
+        id="ag-medico"
+        class="dialog-form__select"
+        [formField]="agendamentoForm.medico_id"
+        [attr.aria-invalid]="
+          agendamentoForm.medico_id().touched() && agendamentoForm.medico_id().invalid()
+            ? 'true'
+            : null
+        "
+        [attr.aria-describedby]="
+          agendamentoForm.medico_id().touched() && agendamentoForm.medico_id().invalid()
+            ? 'ag-medico-err'
+            : null
+        "
+      >
+        <option
+          value=""
+          disabled
+        >
+          Selecione o médico
+        </option>
+        @for (med of medicos(); track med.id) {
+          <option [value]="med.id">
+            {{ med.nome_completo }}
+            @if (med.especialidade) {
+              — {{ med.especialidade }}
+            }
+          </option>
+        }
+      </select>
+      @if (agendamentoForm.medico_id().touched() && agendamentoForm.medico_id().invalid()) {
+        <span
+          id="ag-medico-err"
+          class="dialog-form__error"
+        >
+          {{ agendamentoForm.medico_id().errors()[0]?.message }}
+        </span>
+      }
+    </div>
+
+    <div class="dialog-form__row">
+      <div class="dialog-form__field">
+        <label for="ag-data">Data (Seg a Sex)</label>
+        <input
+          pInputText
+          id="ag-data"
+          type="date"
+          [min]="todayKey"
+          [formField]="agendamentoForm.data"
+          [attr.aria-invalid]="
+            agendamentoForm.data().touched() && agendamentoForm.data().invalid() ? 'true' : null
+          "
+          [attr.aria-describedby]="
+            agendamentoForm.data().touched() && agendamentoForm.data().invalid()
+              ? 'ag-data-err'
+              : null
+          "
+        />
+        @if (agendamentoForm.data().touched() && agendamentoForm.data().invalid()) {
+          <span
+            id="ag-data-err"
+            class="dialog-form__error"
+          >
+            {{ agendamentoForm.data().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      <div class="dialog-form__field">
+        <label for="ag-hora">Horário (Slots de 30 min)</label>
+        <select
+          id="ag-hora"
+          class="dialog-form__select"
+          [formField]="agendamentoForm.hora_inicio"
+          [attr.aria-invalid]="
+            agendamentoForm.hora_inicio().touched() && agendamentoForm.hora_inicio().invalid()
+              ? 'true'
+              : null
+          "
+          [attr.aria-describedby]="
+            agendamentoForm.hora_inicio().touched() && agendamentoForm.hora_inicio().invalid()
+              ? 'ag-hora-err'
+              : null
+          "
+        >
+          <option
+            value=""
+            disabled
+          >
+            Selecione um horário
+          </option>
+          @for (slot of slotsDoDia(); track slot.key) {
+            <option
+              [value]="slot.horaInicio"
+              [disabled]="slot.state !== 'DISPONIVEL'"
+            >
+              {{ slot.horaInicio }} – {{ slot.horaFim }}
+              @if (slot.state === 'OCUPADO') {
+                (Ocupado)
+              } @else if (slot.state === 'INDISPONIVEL_ANTECEDENCIA') {
+                (Antecedência &lt; 2h)
+              } @else if (slot.state === 'FIM_DE_SEMANA') {
+                (Fim de semana)
+              }
+            </option>
+          }
+        </select>
+        @if (agendamentoForm.hora_inicio().touched() && agendamentoForm.hora_inicio().invalid()) {
+          <span
+            id="ag-hora-err"
+            class="dialog-form__error"
+          >
+            {{ agendamentoForm.hora_inicio().errors()[0]?.message }}
+          </span>
+        } @else {
+          <span class="dialog-form__hint">Turnos: 08:00–12:00 e 13:30–19:00 (mín. 2h).</span>
+        }
+      </div>
+    </div>
+
+    <div class="dialog-form__field">
+      <label for="ag-obs">Observações do Agendamento</label>
+      <textarea
+        id="ag-obs"
+        class="dialog-form__textarea"
+        rows="3"
+        [formField]="agendamentoForm.observacoes"
+        placeholder="Ex: Primeira consulta, retorno com exames laboratoriais..."
+      ></textarea>
+    </div>
+
+    <div class="dialog-form__actions">
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        [text]="true"
+        [disabled]="isSubmitting()"
+        (onClick)="onClose()"
+      />
+      <p-button
+        type="submit"
+        label="Confirmar Agendamento"
+        icon="pi pi-calendar-plus"
+        [loading]="isSubmitting()"
+        [disabled]="agendamentoForm().invalid() || isSubmitting()"
+      />
+    </div>
+  </form>
+</p-dialog>

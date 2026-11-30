@@ -4,8 +4,8 @@ export interface Paciente {
   nome_completo: string;
   role: 'PACIENTE';
   documento: string | null;
-  data_nascimento: string;
-  telefone: string;
+  data_nascimento: string | null;
+  telefone: string | null;
   ativo: boolean;
   criado_em: string;
   atualizado_em: string;

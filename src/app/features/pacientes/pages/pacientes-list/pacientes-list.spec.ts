@@ -122,4 +122,68 @@ describe('PacientesListPage (Integração)', () => {
 
     expect(el.querySelectorAll('tbody tr').length).toBe(0);
   });
+
+  it('exibe alerta de erro ao falhar o carregamento e abre dialogs de novo/editar paciente', () => {
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não foi possível carregar o cadastro de pacientes.',
+    );
+
+    const novoBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Novo Paciente'),
+    );
+    novoBtn?.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('E-mail de Acesso');
+  });
+
+  it('exibe toast de erro quando falha ao alterar status cadastral e permite cancelar modal', () => {
+    const messageService = TestBed.inject(MessageService);
+    const toastSpy = vi.spyOn(messageService, 'add');
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+      .flush([mockPacientes[0]!]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const inativarBtn = el.querySelector(
+      'button[aria-label="Inativar Lucas Mendes"]',
+    ) as HTMLButtonElement;
+    inativarBtn.click();
+    fixture.detectChanges();
+
+    // Cancela primeiro
+    const cancelBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.confirm-dialog__actions button'),
+    ).find((b) => b.textContent?.includes('Cancelar'));
+    cancelBtn?.click();
+    fixture.detectChanges();
+
+    // Abre novamente e simula erro no PATCH
+    inativarBtn.click();
+    fixture.detectChanges();
+
+    const confirmBtn = Array.from(
+      document.querySelectorAll<HTMLButtonElement>('.confirm-dialog__actions button'),
+    ).find((b) => b.textContent?.trim() === 'Inativar');
+    confirmBtn!.click();
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis` && r.method === 'PATCH')
+      .flush({}, { status: 500, statusText: 'Error' });
+    fixture.detectChanges();
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ severity: 'error', summary: 'Erro na operação' }),
+    );
+  });
 });

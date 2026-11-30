@@ -42,7 +42,6 @@ const INITIAL_MODEL: CreatePacienteDto = {
 @Component({
   selector: 'app-paciente-form-dialog',
   templateUrl: './paciente-form-dialog.html',
-  styleUrl: './paciente-form-dialog.scss',
   imports: [InputText, Button, FormField, Message, Dialog],
 })
 export class PacienteFormDialog {
@@ -115,7 +114,7 @@ export class PacienteFormDialog {
 
     required(path.senha_inicial, { message: 'Informe uma senha inicial para o portal.' });
     minLength(path.senha_inicial, 6, {
-      message: 'A senha inicial deve ter no mínimo 6 caractéres.',
+      message: 'A senha inicial deve ter no mínimo 6 caracteres.',
     });
     disabled(path.senha_inicial, { when: () => this.isEditMode() });
   });
@@ -133,8 +132,8 @@ export class PacienteFormDialog {
           nome_completo: current.nome_completo,
           email: current.email,
           documento: current.documento ?? '',
-          data_nascimento: current.data_nascimento,
-          telefone: current.telefone,
+          data_nascimento: current.data_nascimento ?? '',
+          telefone: current.telefone ?? '',
           senha_inicial: 'Clinica@2026',
         });
       } else {

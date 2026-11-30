@@ -1,0 +1,595 @@
+<section class="page-container">
+  <app-page-header
+    title="Agenda Médica"
+    [subtitle]="pageSubtitle()"
+  >
+    <p-button
+      type="button"
+      label="Atualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="agendamentosService.isLoading()"
+      (onClick)="reload()"
+    />
+    <p-button
+      *appHasRole="'RECEPCIONISTA'"
+      type="button"
+      label="Novo Agendamento"
+      icon="pi pi-calendar-plus"
+      (onClick)="openNovoAgendamento()"
+    />
+  </app-page-header>
+
+  <div
+    class="kpi-grid"
+    aria-label="Indicadores da agenda médica"
+  >
+    <article class="kpi-card kpi-card--info">
+      <span class="kpi-card__label">Agendados na Grade</span>
+      <strong class="kpi-card__value">{{ totalSlotsOcupados() }}</strong>
+      <span class="kpi-card__hint">{{ selectedDate() | date: 'dd/MM/yyyy' }}</span>
+    </article>
+
+    <article class="kpi-card kpi-card--success">
+      <span class="kpi-card__label">Horários Livres</span>
+      <strong class="kpi-card__value">{{ totalSlotsLivres() }}</strong>
+      <span class="kpi-card__hint">Turnos 08h–12h e 13h30–19h</span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-card__label">Fila de Hoje (Check-in)</span>
+      <strong class="kpi-card__value">
+        {{ totalConfirmadosHoje() }} / {{ filaDoDiaOrdenada().length }}
+      </strong>
+      <span class="kpi-card__hint">Confirmados / em atendimento hoje</span>
+    </article>
+
+    <article
+      *appHasRole="'RECEPCIONISTA'"
+      class="kpi-card"
+      [class.kpi-card--warn]="agendamentosService.solicitacoesReagendamento().length > 0"
+    >
+      <span class="kpi-card__label">Reagendamentos Pendentes</span>
+      <strong class="kpi-card__value">
+        {{ agendamentosService.solicitacoesReagendamento().length }}
+      </strong>
+      <span class="kpi-card__hint">Solicitações enviadas pelo portal</span>
+    </article>
+  </div>
+
+  @if (agendamentosService.error(); as errorMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errorMsg }}
+      </p-message>
+    </div>
+  }
+
+  <div
+    class="agenda-tabs"
+    role="tablist"
+    aria-label="Visões da agenda médica"
+  >
+    <button
+      type="button"
+      role="tab"
+      id="tab-grade"
+      class="agenda-tabs__btn"
+      [class.agenda-tabs__btn--active]="activeTab() === 'GRADE'"
+      [attr.aria-selected]="activeTab() === 'GRADE'"
+      aria-controls="panel-grade"
+      (click)="selectTab('GRADE')"
+    >
+      <i
+        class="pi pi-calendar"
+        aria-hidden="true"
+      ></i>
+      Grade de Horários
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      id="tab-fila"
+      class="agenda-tabs__btn"
+      [class.agenda-tabs__btn--active]="activeTab() === 'FILA'"
+      [attr.aria-selected]="activeTab() === 'FILA'"
+      aria-controls="panel-fila"
+      (click)="selectTab('FILA')"
+    >
+      <i
+        class="pi pi-list-check"
+        aria-hidden="true"
+      ></i>
+      {{ isRecepcionista() ? 'Fila do Dia & Check-in' : 'Atendimentos de Hoje' }}
+      <span class="agenda-tabs__count">{{ filaDoDiaOrdenada().length }}</span>
+    </button>
+
+    <button
+      *appHasRole="'RECEPCIONISTA'"
+      type="button"
+      role="tab"
+      id="tab-solicitacoes"
+      class="agenda-tabs__btn"
+      [class.agenda-tabs__btn--active]="activeTab() === 'SOLICITACOES'"
+      [attr.aria-selected]="activeTab() === 'SOLICITACOES'"
+      aria-controls="panel-solicitacoes"
+      (click)="selectTab('SOLICITACOES')"
+    >
+      <i
+        class="pi pi-bell"
+        aria-hidden="true"
+      ></i>
+      Solicitações
+      @if (agendamentosService.solicitacoesReagendamento().length > 0) {
+        <span class="agenda-tabs__count agenda-tabs__count--warn">
+          {{ agendamentosService.solicitacoesReagendamento().length }}
+        </span>
+      }
+    </button>
+  </div>
+
+  <!-- TAB 1: GRADE DE HORÁRIOS -->
+  @if (activeTab() === 'GRADE') {
+    <div
+      id="panel-grade"
+      role="tabpanel"
+      aria-labelledby="tab-grade"
+      class="agenda-grid-layout"
+    >
+      <aside class="surface-card agenda-sidebar">
+        <div class="agenda-sidebar__block">
+          <label
+            for="agenda-medico-select"
+            class="agenda-sidebar__label"
+          >
+            Profissional em exibição
+          </label>
+          @if (isRecepcionista()) {
+            <select
+              id="agenda-medico-select"
+              class="agenda-select"
+              [value]="selectedMedicoId() ?? ''"
+              (change)="onMedicoSelectChange($event)"
+            >
+              @for (med of agendamentosService.medicos(); track med.id) {
+                <option [value]="med.id">
+                  {{ med.nome_completo }}
+                  @if (med.especialidade) {
+                    — {{ med.especialidade }}
+                  }
+                </option>
+              }
+            </select>
+          } @else if (activeMedico(); as med) {
+            <div class="agenda-doctor-card">
+              <strong>{{ med.nome_completo }}</strong>
+              <span>{{ med.especialidade || 'Corpo Clínico' }}</span>
+            </div>
+          }
+        </div>
+
+        <div class="agenda-sidebar__calendar">
+          <p-datepicker
+            [inline]="true"
+            [disabledDays]="[0, 6]"
+            [defaultDate]="initialDate"
+            (onSelect)="onDateSelect($event)"
+            ariaLabel="Selecionar data na agenda médica"
+          />
+        </div>
+
+        <div class="agenda-rules-note">
+          <strong>Regras da Clínica</strong>
+          <ul>
+            <li>Seg a Sex: 08:00–12:00 e 13:30–19:00</li>
+            <li>Agendamentos com mínimo de 2h de antecedência</li>
+            <li>Desmarque com menos de 2h gera Falta Cobrada</li>
+          </ul>
+        </div>
+      </aside>
+
+      <div class="surface-card agenda-slots-panel">
+        <div class="section-heading">
+          <div>
+            <h2>
+              Grade de {{ selectedDate() | date: 'dd/MM/yyyy' }}
+              @if (activeMedico(); as med) {
+                — {{ med.nome_completo }}
+              }
+            </h2>
+            <span>{{ totalSlotsOcupados() }} agendado(s) • {{ totalSlotsLivres() }} livre(s)</span>
+          </div>
+
+          <p-button
+            type="button"
+            label="Próximo Dia Útil"
+            icon="pi pi-step-forward"
+            severity="secondary"
+            [text]="true"
+            size="small"
+            (onClick)="goToNextBusinessDay()"
+          />
+        </div>
+
+        @if (isSelectedDateWeekend()) {
+          <div
+            class="state-box"
+            role="status"
+          >
+            <i
+              class="pi pi-calendar-times"
+              aria-hidden="true"
+            ></i>
+            <p>
+              Não há atendimento clínico aos sábados e domingos. Selecione um dia útil no
+              calendário.
+            </p>
+            <p-button
+              type="button"
+              label="Ir para o próximo dia útil"
+              icon="pi pi-arrow-right"
+              size="small"
+              (onClick)="goToNextBusinessDay()"
+            />
+          </div>
+        } @else if (agendamentosService.isLoading() && daySlots().length === 0) {
+          <div
+            class="state-box"
+            role="status"
+            aria-live="polite"
+          >
+            <i
+              class="pi pi-spin pi-spinner"
+              aria-hidden="true"
+            ></i>
+            <p>Carregando grade de horários...</p>
+          </div>
+        } @else {
+          <div class="shift-section">
+            <h3 class="shift-section__title">
+              <i
+                class="pi pi-sun"
+                aria-hidden="true"
+              ></i>
+              Turno da Manhã (08:00 – 12:00)
+            </h3>
+
+            <div class="slots-list">
+              @for (slot of morningSlots(); track slot.key) {
+                <app-agenda-slot-card
+                  [slot]="slot"
+                  [canManage]="isRecepcionista()"
+                  (schedule)="openNovoAgendamento($event)"
+                  (triage)="openTriagemDialog($event)"
+                  (reschedule)="openAlteracaoDialog($event, 'REAGENDAR')"
+                  (cancelAppointment)="openAlteracaoDialog($event, 'DESMARCAR')"
+                />
+              }
+            </div>
+          </div>
+
+          <div
+            class="lunch-divider"
+            aria-hidden="true"
+          >
+            <span>Intervalo de Almoço • 12:00 às 13:30</span>
+          </div>
+
+          <div class="shift-section">
+            <h3 class="shift-section__title">
+              <i
+                class="pi pi-clock"
+                aria-hidden="true"
+              ></i>
+              Turno da Tarde (13:30 – 19:00)
+            </h3>
+
+            <div class="slots-list">
+              @for (slot of afternoonSlots(); track slot.key) {
+                <app-agenda-slot-card
+                  [slot]="slot"
+                  [canManage]="isRecepcionista()"
+                  (schedule)="openNovoAgendamento($event)"
+                  (triage)="openTriagemDialog($event)"
+                  (reschedule)="openAlteracaoDialog($event, 'REAGENDAR')"
+                  (cancelAppointment)="openAlteracaoDialog($event, 'DESMARCAR')"
+                />
+              }
+            </div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- TAB 2: FILA DO DIA & CHECK-IN -->
+  @if (activeTab() === 'FILA') {
+    <div
+      id="panel-fila"
+      role="tabpanel"
+      aria-labelledby="tab-fila"
+      class="surface-card"
+    >
+      <div class="section-heading">
+        <div>
+          <h2>Fila de Atendimento de Hoje</h2>
+          <span>Ordenada por status e prioridade clínica (Protocolo de Manchester)</span>
+        </div>
+
+        @if (isRecepcionista()) {
+          <div>
+            <label
+              for="fila-medico-filter"
+              class="sr-only"
+            >
+              Filtrar fila por médico
+            </label>
+            <select
+              id="fila-medico-filter"
+              class="agenda-select"
+              [value]="queueMedicoFilter()"
+              (change)="onQueueMedicoFilterChange($event)"
+            >
+              <option value="TODOS">Todos os médicos</option>
+              @for (med of agendamentosService.medicos(); track med.id) {
+                <option [value]="med.id">{{ med.nome_completo }}</option>
+              }
+            </select>
+          </div>
+        }
+      </div>
+
+      @if (filaDoDiaOrdenada().length === 0) {
+        <div class="state-box">
+          <i
+            class="pi pi-calendar-minus"
+            aria-hidden="true"
+          ></i>
+          <p>Nenhum paciente agendado para o dia de hoje.</p>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Horário</th>
+                <th scope="col">Paciente</th>
+                <th scope="col">Médico</th>
+                <th scope="col">Triagem (Manchester)</th>
+                <th scope="col">Status</th>
+                <th
+                  scope="col"
+                  *appHasRole="'RECEPCIONISTA'"
+                >
+                  <span class="sr-only">Ações</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ag of filaDoDiaOrdenada(); track ag.id) {
+                <tr>
+                  <td class="data-table__num">
+                    <strong>{{ ag.data_hora_inicio | date: 'HH:mm' }}</strong>
+                    <span class="data-table__secondary">
+                      até {{ ag.data_hora_fim | date: 'HH:mm' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="data-table__primary">
+                      {{ ag.paciente?.nome_completo ?? 'Paciente' }}
+                    </span>
+                    <span class="data-table__secondary">
+                      {{ ag.paciente?.telefone || ag.paciente?.email || '—' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="data-table__primary">
+                      {{ ag.medico?.nome_completo ?? '—' }}
+                    </span>
+                    @if (ag.medico?.especialidade; as esp) {
+                      <span class="data-table__secondary">{{ esp }}</span>
+                    }
+                  </td>
+                  <td>
+                    @if (getTriagemLabel(ag.classificacao_triagem); as label) {
+                      <span
+                        class="triage-pill"
+                        [class.triage-pill--emergency]="ag.classificacao_triagem === 'EMERGENCIA'"
+                        [class.triage-pill--very-urgent]="
+                          ag.classificacao_triagem === 'MUITO_URGENTE'
+                        "
+                        [class.triage-pill--urgent]="ag.classificacao_triagem === 'URGENTE'"
+                        [class.triage-pill--standard]="ag.classificacao_triagem === 'POUCO_URGENTE'"
+                        [class.triage-pill--non-urgent]="ag.classificacao_triagem === 'NAO_URGENTE'"
+                      >
+                        {{ label }}
+                      </span>
+                      @if (ag.notas_triagem) {
+                        <span class="data-table__secondary">{{ ag.notas_triagem }}</span>
+                      }
+                    } @else {
+                      <span class="data-table__secondary">Aguardando triagem</span>
+                    }
+                  </td>
+                  <td>
+                    <app-status-badge [status]="ag.status" />
+                  </td>
+                  <td *appHasRole="'RECEPCIONISTA'">
+                    <div class="data-table__actions">
+                      @if (ag.status === 'AGENDADO') {
+                        <p-button
+                          type="button"
+                          label="Check-in"
+                          icon="pi pi-check-circle"
+                          severity="success"
+                          [text]="true"
+                          size="small"
+                          (onClick)="openTriagemDialog(ag)"
+                        />
+                      } @else if (ag.status === 'CONFIRMADO' || ag.status === 'EM_ATENDIMENTO') {
+                        <p-button
+                          type="button"
+                          label="Triagem"
+                          icon="pi pi-heart"
+                          severity="info"
+                          [text]="true"
+                          size="small"
+                          (onClick)="openTriagemDialog(ag)"
+                        />
+                      }
+                      @if (canEditAppointment(ag)) {
+                        <p-button
+                          type="button"
+                          icon="pi pi-calendar"
+                          severity="secondary"
+                          [text]="true"
+                          size="small"
+                          ariaLabel="Reagendar"
+                          (onClick)="openAlteracaoDialog(ag, 'REAGENDAR')"
+                        />
+                        <p-button
+                          type="button"
+                          icon="pi pi-times"
+                          severity="danger"
+                          [text]="true"
+                          size="small"
+                          ariaLabel="Desmarcar"
+                          (onClick)="openAlteracaoDialog(ag, 'DESMARCAR')"
+                        />
+                      }
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+
+  <!-- TAB 3: SOLICITAÇÕES DE REAGENDAMENTO (RECEPCIONISTA) -->
+  @if (activeTab() === 'SOLICITACOES' && isRecepcionista()) {
+    <div
+      id="panel-solicitacoes"
+      role="tabpanel"
+      aria-labelledby="tab-solicitacoes"
+      class="surface-card"
+    >
+      <div class="section-heading">
+        <div>
+          <h2>Solicitações de Reagendamento e Cancelamento</h2>
+          <span>Pedidos enviados pelos pacientes pelo portal aguardando orientação</span>
+        </div>
+        <span>{{ agendamentosService.solicitacoesReagendamento().length }} pendente(s)</span>
+      </div>
+
+      @if (agendamentosService.solicitacoesReagendamento().length === 0) {
+        <div class="state-box">
+          <i
+            class="pi pi-check-circle"
+            aria-hidden="true"
+          ></i>
+          <p>Nenhuma solicitação de reagendamento pendente no momento.</p>
+        </div>
+      } @else {
+        <div class="table-wrapper">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Horário Atual</th>
+                <th scope="col">Paciente</th>
+                <th scope="col">Médico</th>
+                <th scope="col">Motivo / Sugestão</th>
+                <th scope="col"><span class="sr-only">Ações</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (ag of agendamentosService.solicitacoesReagendamento(); track ag.id) {
+                <tr>
+                  <td class="data-table__num">
+                    <strong>{{ ag.data_hora_inicio | date: 'dd/MM/yyyy' }}</strong>
+                    <span class="data-table__secondary">
+                      {{ ag.data_hora_inicio | date: 'HH:mm' }} –
+                      {{ ag.data_hora_fim | date: 'HH:mm' }}
+                    </span>
+                  </td>
+                  <td>
+                    <span class="data-table__primary">
+                      {{ ag.paciente?.nome_completo ?? 'Paciente' }}
+                    </span>
+                    <span class="data-table__secondary">
+                      {{ ag.paciente?.telefone || ag.paciente?.email || '—' }}
+                    </span>
+                  </td>
+                  <td>{{ ag.medico?.nome_completo ?? '—' }}</td>
+                  <td>
+                    <span class="data-table__primary">{{ ag.motivo_alteracao || '—' }}</span>
+                    @if (ag.horario_sugerido_paciente) {
+                      <span class="data-table__secondary">
+                        Sugestão: {{ ag.horario_sugerido_paciente | date: 'dd/MM/yyyy HH:mm' }}
+                      </span>
+                    }
+                  </td>
+                  <td>
+                    <div class="data-table__actions">
+                      <p-button
+                        type="button"
+                        label="Reagendar"
+                        icon="pi pi-calendar"
+                        severity="info"
+                        [text]="true"
+                        size="small"
+                        (onClick)="openAlteracaoDialog(ag, 'REAGENDAR')"
+                      />
+                      <p-button
+                        type="button"
+                        label="Desmarcar"
+                        icon="pi pi-times"
+                        severity="danger"
+                        [text]="true"
+                        size="small"
+                        (onClick)="openAlteracaoDialog(ag, 'DESMARCAR')"
+                      />
+                    </div>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+  }
+</section>
+
+<app-agendamento-form-dialog
+  [(visible)]="agendamentoDialogVisible"
+  [medicos]="agendamentosService.medicos()"
+  [pacientes]="pacientesService.pacientes()"
+  [agendamentos]="agendamentosService.agendamentos()"
+  [preselectedMedicoId]="selectedMedicoId()"
+  [preselectedDateKey]="selectedDateKey()"
+  [preselectedTime]="preselectedTime()"
+/>
+
+<app-triagem-checkin-dialog
+  [(visible)]="triagemDialogVisible"
+  [agendamento]="selectedAgendamento()"
+/>
+
+<app-reagendar-desmarcar-dialog
+  [(visible)]="alteracaoDialogVisible"
+  [agendamento]="selectedAgendamento()"
+  [initialMode]="alteracaoInitialMode()"
+  [medicos]="agendamentosService.medicos()"
+  [agendamentos]="agendamentosService.agendamentos()"
+/>

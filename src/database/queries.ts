@@ -6,3 +6,6 @@ export const MOVIMENTACOES_SELECT =
 
 export const PACIENTE_AGENDAMENTOS_SELECT =
   'id,paciente_id,medico_id,data_hora_inicio,data_hora_fim,status,observacoes,medico:perfis!medico_id(id,nome_completo,especialidade)';
+
+export const AGENDAMENTOS_SELECT =
+  '*,paciente:perfis!paciente_id(id,nome_completo,email,documento,telefone,data_nascimento),medico:perfis!medico_id(id,nome_completo,especialidade,documento)';

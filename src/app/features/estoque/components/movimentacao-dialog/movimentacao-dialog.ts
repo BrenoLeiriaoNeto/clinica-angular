@@ -14,7 +14,6 @@ import { Button } from '@openng/optimus-ui/button';
   selector: 'app-movimentacao-dialog',
   imports: [Dialog, Message, StatusBadge, FormField, InputText, Button],
   templateUrl: './movimentacao-dialog.html',
-  styleUrl: '../estoque-dialog.scss',
 })
 export class MovimentacaoDialog {
   private readonly medicamentoService = inject(MedicamentosService);

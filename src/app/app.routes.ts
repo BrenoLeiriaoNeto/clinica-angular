@@ -32,10 +32,12 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: {
           roles: ['RECEPCIONISTA', 'MEDICO'],
+          breadcrumb: 'Agenda Médica',
           title: 'Agenda Médica',
           description: 'Gestão de consultas, confirmação de turnos e reagendamentos.',
         },
-        loadComponent: loadPlaceholder,
+        loadChildren: () =>
+          import('./features/agendamentos/agendamentos.routes').then((m) => m.agendamentosRoutes),
       },
       {
         path: 'pacientes',
