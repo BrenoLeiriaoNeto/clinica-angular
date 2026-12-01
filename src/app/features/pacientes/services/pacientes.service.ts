@@ -13,10 +13,12 @@ import {
   isValidTelefone,
 } from '../utils/paciente-validators';
 import { PACIENTE_AGENDAMENTOS_SELECT } from '../../../../database/queries';
+import { ClockService } from '../../../core/time/clock.service';
 
 @Service()
 export class PacientesService {
   private readonly api = inject(BaseApiService);
+  private readonly clock = inject(ClockService);
 
   private readonly _pacientes = signal<Paciente[]>([]);
   private readonly _activeLoads = signal(0);
@@ -32,7 +34,7 @@ export class PacientesService {
   readonly pacientesInativos = computed(() => this._pacientes().filter((p) => !p.ativo));
 
   readonly novosNoMes = computed(() => {
-    const now = new Date();
+    const now = this.clock.now();
     const currentYear = now.getFullYear();
     const currentMonth = now.getMonth();
 

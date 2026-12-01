@@ -26,6 +26,8 @@ import { TimelineAppointmentCard } from '../timeline-appointment-card/timeline-a
 import { DoctorOccupancyCard } from '../doctor-occupancy-card/doctor-occupancy-card';
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { RouterLink } from '@angular/router';
+import { ClockService } from '../../../../core/time/clock.service';
 
 @Component({
   imports: [
@@ -39,6 +41,7 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
     DoctorOccupancyCard,
     Message,
     PageHeader,
+    RouterLink,
   ],
   selector: 'app-recepcao-dashboard',
   styleUrl: './recepcao-dashboard.scss',
@@ -47,13 +50,15 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 export class RecepcaoDashboard implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly authService = inject(AuthService);
+  private readonly clock = inject(ClockService);
   protected readonly agendamentosService = inject(AgendamentosService);
   protected readonly pacientesService = inject(PacientesService);
 
-  protected readonly today = new Date();
-  protected readonly nextBusinessDateKey = toLocalDateKey(getNextBusinessDay(this.today));
-  protected readonly shiftStatus = getClinicShiftStatus(this.today);
-
+  protected readonly today = this.clock.now;
+  protected readonly nextBusinessDateKey = computed(() =>
+    toLocalDateKey(getNextBusinessDay(this.today())),
+  );
+  protected readonly shiftStatus = computed(() => getClinicShiftStatus(this.today()));
   protected readonly timelineMedicoFilter = signal('TODOS');
 
   protected readonly agendamentoDialogVisible = signal(false);
@@ -66,8 +71,7 @@ export class RecepcaoDashboard implements OnInit {
 
   protected readonly headerTitle = computed(() => {
     const firstName = getFirstName(this.authService.currentUser()?.fullName);
-
-    return `${getGreetingByHour(this.today)}, ${firstName}`;
+    return `${getGreetingByHour(this.today())}, ${firstName}`;
   });
 
   protected readonly filaDoDiaOrdenada = computed(() =>
@@ -102,7 +106,7 @@ export class RecepcaoDashboard implements OnInit {
     buildDoctorOccupancySummaries(
       this.agendamentosService.medicos(),
       this.agendamentosService.agendamentos(),
-      this.today,
+      this.today(),
     ),
   );
 

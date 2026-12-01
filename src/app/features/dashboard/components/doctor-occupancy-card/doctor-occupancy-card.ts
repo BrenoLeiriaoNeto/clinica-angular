@@ -17,6 +17,6 @@ export class DoctorOccupancyCard {
   protected readonly progressAriaLabel = computed(() => {
     const s = this.summary();
 
-    return `Ocupação da agenda de ${s.medico.nome_completo}: ${s.ocupados} de ${s.totalSlots} horários (${s.ocupacaoPercent})`;
+    return `Ocupação da agenda de ${s.medico.nome_completo}: ${s.ocupados} de ${s.totalSlots} horários (${s.ocupacaoPercent}%)`;
   });
 }

@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { Paciente } from '../models/paciente.model';
 import { PacientesService } from './pacientes.service';
+import { ClockService } from '../../../core/time/clock.service';
 
 describe('PacientesService', () => {
   let service: PacientesService;
@@ -153,7 +154,8 @@ describe('PacientesService', () => {
 
   it('calcula novosNoMes corretamente e define erro quando loadPacientes falha', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 10, 28, 10, 0, 0)); // Novembro/2026
+    vi.setSystemTime(new Date(2026, 10, 28, 10, 0, 0));
+    TestBed.inject(ClockService).sync(); // Novembro/2026
 
     try {
       const mesAnterior: Paciente = {

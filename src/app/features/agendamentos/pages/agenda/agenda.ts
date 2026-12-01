@@ -165,7 +165,12 @@ export class AgendaPage implements OnInit {
     const medicoId = this.selectedMedicoId();
     if (!medicoId) return [];
 
-    return generateDaySlots(this.selectedDate(), this.agendamentosService.agendamentos(), medicoId);
+    return generateDaySlots(
+      this.selectedDate(),
+      this.agendamentosService.agendamentos(),
+      medicoId,
+      this.clock.now(),
+    );
   });
 
   protected readonly morningSlots = computed(() =>

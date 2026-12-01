@@ -12,6 +12,25 @@ export class ClockService {
       this._now.set(new Date());
     }, 30_000);
 
-    this.destroyRef.onDestroy(() => clearInterval(intervalId));
+    const onVisibilityChange = () => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        this.sync();
+      }
+    };
+
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', onVisibilityChange);
+    }
+
+    this.destroyRef.onDestroy(() => {
+      clearInterval(intervalId);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      }
+    });
+  }
+
+  sync(): void {
+    this._now.set(new Date());
   }
 }

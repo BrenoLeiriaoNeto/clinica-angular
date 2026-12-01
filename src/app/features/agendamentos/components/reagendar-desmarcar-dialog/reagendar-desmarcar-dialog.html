@@ -126,6 +126,18 @@
                   inputStyleClass="w-full"
                   (onSelect)="onDateSelect($event)"
                   (onBlur)="onDateBlur()"
+                  [pt]="{
+                    pcInputText: {
+                      root: {
+                        'aria-invalid':
+                          reagendarForm.data().touched() && reagendarForm.data().invalid(),
+                        'aria-describedby':
+                          reagendarForm.data().touched() && reagendarForm.data().invalid()
+                            ? 'reag-data-err'
+                            : null,
+                      },
+                    },
+                  }"
                 />
                 @if (reagendarForm.data().touched() && reagendarForm.data().invalid()) {
                   <span
@@ -160,7 +172,7 @@
                   >
                     Selecione um horário livre
                   </option>
-                  @for (slot of slotsDisponiveis(); track slot.key) {
+                  @for (slot of slotsDisponiveis(); track slot.horaInicio) {
                     <option
                       [value]="slot.horaInicio"
                       [disabled]="slot.state !== 'DISPONIVEL'"

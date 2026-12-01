@@ -17,6 +17,7 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { DatePipe } from '@angular/common';
+import { ClockService } from '../../../../core/time/clock.service';
 
 @Component({
   imports: [
@@ -36,15 +37,15 @@ export class MedicoDashboard implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly clock = inject(ClockService);
   protected readonly agendamentosService = inject(AgendamentosService);
 
-  protected readonly today = new Date();
-  protected readonly shiftStatus = getClinicShiftStatus(this.today);
+  protected readonly today = this.clock.now;
+  protected readonly shiftStatus = computed(() => getClinicShiftStatus(this.today()));
 
   protected readonly headerTitle = computed(() => {
     const firstName = getFirstName(this.authService.currentUser()?.fullName);
-
-    return `${getGreetingByHour(this.today)}, ${firstName}`;
+    return `${getGreetingByHour(this.today())}, ${firstName}`;
   });
 
   protected readonly minhaFilaHoje = computed(() => {

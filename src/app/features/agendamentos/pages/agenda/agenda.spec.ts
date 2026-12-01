@@ -10,6 +10,7 @@ import { UserProfile, UserRole } from '../../../../core/models/auth.model';
 import { Agendamento, MedicoResumo } from '../../models/agendamento.model';
 import { buildSlotRange, getNextBusinessDay } from '../../utils/agenda-rules';
 import { AgendaPage } from './agenda';
+import { ClockService } from '../../../../core/time/clock.service';
 
 describe('AgendaPage (Integração)', () => {
   let fixture: ComponentFixture<AgendaPage>;
@@ -230,6 +231,7 @@ describe('AgendaPage (Integração)', () => {
     vi.useFakeTimers();
     const mondayAt0800 = new Date(2026, 10, 30, 8, 0, 0);
     vi.setSystemTime(mondayAt0800);
+    TestBed.inject(ClockService).sync();
 
     try {
       const todaySlot10 = buildSlotRange(mondayAt0800, '10:00');

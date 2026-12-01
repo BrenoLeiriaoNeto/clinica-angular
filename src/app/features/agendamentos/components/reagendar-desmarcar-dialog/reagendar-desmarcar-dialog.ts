@@ -38,6 +38,7 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { Dialog } from '@openng/optimus-ui/dialog';
 import { DatePipe } from '@angular/common';
 import { DatePicker } from '@openng/optimus-ui/datepicker';
+import { ClockService } from '../../../../core/time/clock.service';
 
 export type AlteracaoAgendaMode = 'REAGENDAR' | 'DESMARCAR';
 
@@ -61,6 +62,7 @@ export class ReagendarDesmarcarDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly agendamentosService = inject(AgendamentosService);
   private readonly messageService = inject(MessageService);
+  private readonly clock = inject(ClockService);
 
   private readonly datePickerRef = viewChild(DatePicker);
   private lastSyncedPicker: DatePicker | undefined;
@@ -73,7 +75,6 @@ export class ReagendarDesmarcarDialog {
   readonly agendamentos = input.required<Agendamento[]>();
   readonly updated = output<Agendamento>();
 
-  protected readonly todayKey = toLocalDateKey(new Date());
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
   protected readonly minDate = normalizeLocalDate(new Date());
@@ -91,7 +92,7 @@ export class ReagendarDesmarcarDialog {
   protected readonly willChargeFee = computed(() => {
     const ag = this.agendamento();
 
-    return ag ? willChargeCancellationFee(ag.data_hora_inicio) : false;
+    return ag ? willChargeCancellationFee(ag.data_hora_inicio, this.clock.now()) : false;
   });
 
   protected readonly reagendarModel = signal<ReagendarFormModel>({

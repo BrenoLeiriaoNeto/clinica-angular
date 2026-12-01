@@ -15,10 +15,12 @@ import {
   SolicitarReagendamentoDto,
   TriagemDto,
 } from '../models/dtos/agendamento.dto';
+import { ClockService } from '../../../core/time/clock.service';
 
 @Service()
 export class AgendamentosService {
   private readonly api = inject(BaseApiService);
+  private readonly clock = inject(ClockService);
 
   private readonly _agendamentos = signal<Agendamento[]>([]);
   private readonly _medicos = signal<MedicoResumo[]>([]);
@@ -37,7 +39,7 @@ export class AgendamentosService {
   );
 
   readonly filaDoDia = computed(() => {
-    const todayKey = toLocalDateKey(new Date());
+    const todayKey = toLocalDateKey(this.clock.now());
 
     return this._agendamentos().filter(
       (ag) =>

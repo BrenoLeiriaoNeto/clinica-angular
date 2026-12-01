@@ -64,7 +64,6 @@ export class AgendamentoFormDialog {
   readonly preselectedTime = input<string | null>(null);
   readonly created = output<Agendamento>();
 
-  protected readonly todayKey = toLocalDateKey(new Date());
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
   protected readonly minDate = normalizeLocalDate(new Date());

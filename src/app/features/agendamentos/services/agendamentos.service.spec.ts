@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
 import { Agendamento } from '../models/agendamento.model';
 import { AgendamentosService } from './agendamentos.service';
+import { ClockService } from '../../../core/time/clock.service';
 
 describe('AgendamentosService', () => {
   let service: AgendamentosService;
@@ -155,6 +156,7 @@ describe('AgendamentosService', () => {
   it('carrega médicos ativos, trata erro em loadAgendamentos e filtra solicitações e fila do dia', () => {
     vi.useFakeTimers();
     vi.setSystemTime(baseNow);
+    TestBed.inject(ClockService).sync();
 
     try {
       service.loadMedicos().subscribe();
@@ -298,7 +300,11 @@ describe('AgendamentosService', () => {
     expect(reagReq.request.body.status).toBe('AGENDADO');
     expect(reagReq.request.body.horario_sugerido_paciente).toBeNull();
     reagReq.flush([
-      { ...mockAgendamento, data_hora_inicio: slot1500.toISOString(), data_hora_fim: slot1530.toISOString() },
+      {
+        ...mockAgendamento,
+        data_hora_inicio: slot1500.toISOString(),
+        data_hora_fim: slot1530.toISOString(),
+      },
     ]);
 
     // Confirmar chegada sem triagem e registrarTriagem isolado

@@ -123,6 +123,18 @@
           inputStyleClass="w-full"
           (onSelect)="onDateSelect($event)"
           (onBlur)="onDateBlur()"
+          [pt]="{
+            pcInputText: {
+              root: {
+                'aria-invalid':
+                  agendamentoForm.data().touched() && agendamentoForm.data().invalid(),
+                'aria-describedby':
+                  agendamentoForm.data().touched() && agendamentoForm.data().invalid()
+                    ? 'ag-data-err'
+                    : null,
+              },
+            },
+          }"
         />
         @if (agendamentoForm.data().touched() && agendamentoForm.data().invalid()) {
           <span
@@ -157,7 +169,7 @@
           >
             Selecione um horário
           </option>
-          @for (slot of slotsDoDia(); track slot.key) {
+          @for (slot of slotsDoDia(); track slot.horaInicio) {
             <option
               [value]="slot.horaInicio"
               [disabled]="slot.state !== 'DISPONIVEL'"

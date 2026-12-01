@@ -616,10 +616,6 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  IF current_user IN ('postgres', 'service_role') THEN
-    RETURN NEW;
-  END IF;
-
   NEW.atualizado_por_id := auth.uid();
 
   IF TG_OP = 'UPDATE' AND public.current_app_role() = 'PACIENTE' THEN

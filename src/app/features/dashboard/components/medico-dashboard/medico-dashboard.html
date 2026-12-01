@@ -35,18 +35,18 @@
   >
     <span
       class="shift-pill"
-      [class.shift-pill--active]="shiftStatus.tone === 'active'"
-      [class.shift-pill--break]="shiftStatus.tone === 'break'"
-      [class.shift-pill--closed]="shiftStatus.tone === 'closed'"
+      [class.shift-pill--active]="shiftStatus().tone === 'active'"
+      [class.shift-pill--break]="shiftStatus().tone === 'break'"
+      [class.shift-pill--closed]="shiftStatus().tone === 'closed'"
     >
       <span
         class="shift-pill__dot"
         aria-hidden="true"
       ></span>
-      {{ shiftStatus.label }}
+      {{ shiftStatus().label }}
     </span>
     <span class="shift-banner__detail">
-      {{ today | date: 'dd/MM/yyyy' }} • {{ shiftStatus.detail }}
+      {{ today() | date: 'dd/MM/yyyy' }} • {{ shiftStatus().detail }}
     </span>
   </div>
 
