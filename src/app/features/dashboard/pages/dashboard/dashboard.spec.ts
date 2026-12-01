@@ -216,4 +216,18 @@ describe('DashboardPage (Integração)', () => {
     expect(el.textContent).not.toContain('Mariana Costa');
     expect(el.textContent).not.toContain('Médicos Agora');
   });
+
+  it('não renderiza nenhum dashboard nem dispara requisições HTTP para perfis fora de recepção/médico', () => {
+    userSignal.set({
+      id: '33333333-3333-3333-3333-333333333333',
+      email: 'estoque@medicore.com',
+      fullName: 'Roberto Silva',
+      role: 'GERENTE_ESTOQUE',
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('app-recepcao-dashboard')).toBeNull();
+    expect(el.querySelector('app-medico-dashboard')).toBeNull();
+  });
 });

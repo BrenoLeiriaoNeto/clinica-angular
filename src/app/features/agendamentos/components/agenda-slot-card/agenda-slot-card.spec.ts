@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ClockService } from '../../../../core/time/clock.service';
 import { Agendamento, AgendaSlot } from '../../models/agendamento.model';
 import { AgendaSlotCard } from './agenda-slot-card';
 
@@ -139,5 +140,76 @@ describe('AgendaSlotCard', () => {
     expect(el.textContent).toContain('Concluído');
     expect(el.textContent).toContain('Retorno anual');
     expect(el.querySelectorAll('button').length).toBe(0);
+  });
+
+  it('exibe pill de atraso e botão Registrar Falta quando AGENDADO ultrapassa 15 min de tolerância', () => {
+    vi.useFakeTimers();
+    const now = new Date(2026, 10, 30, 10, 40, 0);
+    vi.setSystemTime(now);
+    TestBed.inject(ClockService).sync();
+
+    try {
+      const cancelSpy = vi.fn();
+      component.cancelAppointment.subscribe(cancelSpy);
+
+      const overdueAg: Agendamento = {
+        ...baseAgendamento,
+        status: 'AGENDADO',
+        data_hora_inicio: new Date(2026, 10, 30, 10, 0, 0).toISOString(),
+        data_hora_fim: new Date(2026, 10, 30, 10, 30, 0).toISOString(),
+      };
+
+      fixture.componentRef.setInput('slot', {
+        ...freeSlot,
+        state: 'OCUPADO',
+        agendamento: overdueAg,
+      } satisfies AgendaSlot);
+      fixture.componentRef.setInput('canManage', true);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.overdue-pill')?.textContent).toContain('Atrasado há 40 min');
+
+      const faltaBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+        b.textContent?.includes('Registrar Falta'),
+      );
+      expect(faltaBtn).toBeTruthy();
+      faltaBtn!.click();
+      expect(cancelSpy).toHaveBeenCalledWith(overdueAg);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('exibe trilha de auditoria no slot livre para último cancelamento e falta cobrada', () => {
+    const cancelado: Agendamento = {
+      ...baseAgendamento,
+      status: 'CANCELADO',
+      atualizado_em: '2026-11-30T11:15:00Z',
+      atualizado_por: {
+        id: 'rec-1',
+        nome_completo: 'Camila Andrade',
+        role: 'RECEPCIONISTA',
+      },
+    };
+
+    fixture.componentRef.setInput('slot', {
+      ...freeSlot,
+      historicoCancelados: [cancelado],
+    } satisfies AgendaSlot);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.audit-caption')?.textContent).toContain('Cancelamento');
+    expect(el.querySelector('.audit-caption')?.textContent).toContain('Lucas Mendes');
+    expect(el.querySelector('.audit-caption')?.textContent).toContain('por Camila Andrade em');
+
+    fixture.componentRef.setInput('slot', {
+      ...freeSlot,
+      historicoCancelados: [{ ...cancelado, status: 'FALTA_COBRADA' }],
+    } satisfies AgendaSlot);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.audit-caption')?.textContent).toContain('Falta cobrada');
   });
 });

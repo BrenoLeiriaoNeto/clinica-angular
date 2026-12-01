@@ -147,8 +147,16 @@ describe('agenda-rules', () => {
       ),
     ).toBe(false);
 
+    expect(
+      getOverdueMinutes(
+        { status: 'AGENDADO', data_hora_inicio: 'data-invalida' },
+        new Date(2026, 10, 30, 10, 30, 0),
+      ),
+    ).toBeNull();
+
     expect(formatOverdueLabel(90)).toBe('Atrasado há 1h 30min');
     expect(formatOverdueLabel(120)).toBe('Atrasado há 2h');
     expect(formatOverdueLabel(1500)).toBe('Atrasado há 1 dia');
+    expect(formatOverdueLabel(3000)).toBe('Atrasado há 2 dias');
   });
 });

@@ -128,4 +128,67 @@ describe('PacienteDetailPage (Integração)', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Editar Paciente');
   });
+
+  it('exibe trilha de auditoria (Registrado por) apenas para agendamentos CANCELADO e FALTA_COBRADA', () => {
+    fixture.componentRef.setInput('id', 'pac-1');
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/perfis`)
+      .flush([mockLucas]);
+
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+      .flush([
+        {
+          id: 'ag-falta',
+          paciente_id: 'pac-1',
+          medico_id: 'med-1',
+          data_hora_inicio: '2026-11-25T14:00:00Z',
+          data_hora_fim: '2026-11-25T14:30:00Z',
+          status: 'FALTA_COBRADA',
+          motivo_alteracao: 'Não compareceu após tolerância',
+          atualizado_em: '2026-11-25T14:25:00Z',
+          atualizado_por: {
+            id: 'rec-1',
+            nome_completo: 'Camila Andrade',
+            role: 'RECEPCIONISTA',
+          },
+          medico: {
+            id: 'med-1',
+            nome_completo: 'Dr. Henrique Vasconcelos',
+            especialidade: 'Cardiologia',
+          },
+        },
+        {
+          id: 'ag-ok',
+          paciente_id: 'pac-1',
+          medico_id: 'med-1',
+          data_hora_inicio: '2026-11-20T14:00:00Z',
+          data_hora_fim: '2026-11-20T14:30:00Z',
+          status: 'CONCLUIDO',
+          observacoes: 'Consulta concluída',
+          atualizado_em: '2026-11-20T14:30:00Z',
+          atualizado_por: {
+            id: 'med-1',
+            nome_completo: 'Dr. Henrique Vasconcelos',
+            role: 'MEDICO',
+          },
+          medico: {
+            id: 'med-1',
+            nome_completo: 'Dr. Henrique Vasconcelos',
+            especialidade: 'Cardiologia',
+          },
+        },
+      ]);
+
+    fixture.detectChanges();
+
+    const rows = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('tbody tr'));
+    expect(rows.length).toBe(2);
+    expect(rows[0]?.textContent).toContain('Não compareceu após tolerância');
+    expect(rows[0]?.textContent).toContain('Registrado por Camila Andrade');
+    expect(rows[1]?.textContent).toContain('Consulta concluída');
+    expect(rows[1]?.textContent).not.toContain('Registrado por');
+  });
 });

@@ -335,4 +335,64 @@ describe('AgendaPage (Integração)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('pré-seleciona o médico recebido pelo input medicoId e destaca atrasos na Fila do Dia', () => {
+    vi.useFakeTimers();
+    const mondayAt1045 = new Date(2026, 10, 30, 10, 45, 0);
+    vi.setSystemTime(mondayAt1045);
+    TestBed.inject(ClockService).sync();
+
+    try {
+      const todaySlot10 = buildSlotRange(mondayAt1045, '10:00');
+      const overdueAg: Agendamento = {
+        ...mockAgendamentos[0]!,
+        id: 'ag-atrasado',
+        medico_id: mockMedico2.id,
+        data_hora_inicio: todaySlot10.start.toISOString(),
+        data_hora_fim: todaySlot10.end.toISOString(),
+        status: 'AGENDADO',
+        classificacao_triagem: null,
+        paciente: {
+          ...mockAgendamentos[0]!.paciente!,
+          nome_completo: 'Paciente Atrasado',
+        },
+      };
+
+      fixture.componentRef.setInput('medicoId', mockMedico2.id);
+      fixture.detectChanges();
+
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.MEDICO',
+        )
+        .flush(mockMedicos);
+      httpMock
+        .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/agendamentos`)
+        .flush([overdueAg]);
+      httpMock
+        .expectOne(
+          (r) =>
+            r.url === `${environment.supabaseUrl}/rest/v1/perfis` &&
+            r.params.get('role') === 'eq.PACIENTE',
+        )
+        .flush([]);
+
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const gradeHeading = el.querySelector('.agenda-slots-panel h2')?.textContent ?? '';
+      expect(gradeHeading).toContain('Dra. Beatriz Alencar');
+      expect(gradeHeading).not.toContain('Dr. Henrique Vasconcelos');
+
+      el.querySelector<HTMLButtonElement>('#tab-fila')?.click();
+      fixture.detectChanges();
+
+      expect(el.textContent).toContain('Paciente Atrasado');
+      expect(el.querySelector('.overdue-pill')?.textContent).toContain('Atrasado há 45 min');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

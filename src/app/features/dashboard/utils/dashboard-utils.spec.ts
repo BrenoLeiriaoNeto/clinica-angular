@@ -37,6 +37,10 @@ describe('dashboard-utils', () => {
     expect(getFirstName('Camila Andrade')).toBe('Camila');
     expect(getFirstName('Dr. Henrique Vasconcelos')).toBe('Dr. Henrique');
     expect(getFirstName('Dra. Beatriz Alencar')).toBe('Dra. Beatriz');
+    expect(getFirstName('Dr.')).toBe('Dr.');
+    expect(getFirstName('Dra.   ')).toBe('Dra.');
+    expect(getFirstName('   ')).toBe('Equipe');
+    expect(getFirstName(undefined)).toBe('Equipe');
     expect(getFirstName(null)).toBe('Equipe');
   });
 
@@ -105,5 +109,54 @@ describe('dashboard-utils', () => {
     expect(summary?.emAtendimento?.id).toBe('ag-1');
     expect(summary?.aguardandoCount).toBe(1);
     expect(summary?.proximoAgendamento?.id).toBe('ag-2');
+  });
+
+  it('valida isHighPriorityTriage para todos os níveis relevantes e fallback de próximo agendamento', () => {
+    expect(
+      isHighPriorityTriage(makeAgendamento({ classificacao_triagem: 'MUITO_URGENTE' })),
+    ).toBe(true);
+    expect(isHighPriorityTriage(makeAgendamento({ classificacao_triagem: 'URGENTE' }))).toBe(false);
+    expect(isHighPriorityTriage(makeAgendamento({ classificacao_triagem: null }))).toBe(false);
+
+    const med1: MedicoResumo = {
+      id: 'med-1',
+      nome_completo: 'Dr. Henrique Vasconcelos',
+      especialidade: 'Cardiologia',
+      documento: 'CRM-SP 148.920',
+      ativo: true,
+    };
+    const med2: MedicoResumo = {
+      id: 'med-2',
+      nome_completo: 'Dra. Beatriz Alencar',
+      especialidade: null,
+      documento: 'CRM-SP 192.410',
+      ativo: true,
+    };
+
+    const items: Agendamento[] = [
+      makeAgendamento({
+        id: 'ag-reag',
+        medico_id: 'med-1',
+        status: 'REAGENDAMENTO_SOLICITADO',
+        data_hora_inicio: new Date(2026, 10, 30, 15, 0, 0).toISOString(),
+      }),
+      makeAgendamento({
+        id: 'ag-outro-dia',
+        medico_id: 'med-2',
+        status: 'CONFIRMADO',
+        data_hora_inicio: new Date(2026, 11, 1, 10, 0, 0).toISOString(),
+      }),
+    ];
+
+    const [sum1, sum2] = buildDoctorOccupancySummaries([med1, med2], items, baseDay);
+
+    expect(sum1?.ocupados).toBe(1);
+    expect(sum1?.aguardandoCount).toBe(0);
+    expect(sum1?.proximoAgendamento?.id).toBe('ag-reag');
+
+    expect(sum2?.ocupados).toBe(0);
+    expect(sum2?.ocupacaoPercent).toBe(0);
+    expect(sum2?.emAtendimento).toBeNull();
+    expect(sum2?.proximoAgendamento).toBeNull();
   });
 });

@@ -135,4 +135,94 @@ describe('TimelineAppointmentCard', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.textContent).not.toContain('Atrasado há');
   });
+
+  it('exibe botão Triagem e emite reschedule/cancelAppointment no modo RECEPTION para CONFIRMADO', () => {
+    const futureStart = new Date(Date.now() + 60 * 60_000).toISOString();
+    const futureEnd = new Date(Date.now() + 90 * 60_000).toISOString();
+    const confirmed: Agendamento = {
+      ...baseAgendamento,
+      status: 'CONFIRMADO',
+      data_hora_inicio: futureStart,
+      data_hora_fim: futureEnd,
+    };
+
+    const checkinSpy = vi.fn();
+    const rescheduleSpy = vi.fn();
+    const cancelSpy = vi.fn();
+    fixture.componentRef.setInput('agendamento', confirmed);
+    fixture.componentRef.setInput('mode', 'RECEPTION');
+    fixture.componentInstance.checkin.subscribe(checkinSpy);
+    fixture.componentInstance.reschedule.subscribe(rescheduleSpy);
+    fixture.componentInstance.cancelAppointment.subscribe(cancelSpy);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const triagemBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Triagem'),
+    );
+    const rescheduleBtn = el.querySelector<HTMLButtonElement>(
+      'button[aria-label="Reagendar consulta de Lucas Mendes"]',
+    );
+    const cancelBtn = el.querySelector<HTMLButtonElement>(
+      'button[aria-label="Desmarcar consulta de Lucas Mendes"]',
+    );
+
+    expect(triagemBtn).toBeTruthy();
+    expect(rescheduleBtn).toBeTruthy();
+    expect(cancelBtn).toBeTruthy();
+
+    triagemBtn!.click();
+    rescheduleBtn!.click();
+    cancelBtn!.click();
+
+    expect(checkinSpy).toHaveBeenCalledWith(confirmed);
+    expect(rescheduleSpy).toHaveBeenCalledWith(confirmed);
+    expect(cancelSpy).toHaveBeenCalledWith(confirmed);
+  });
+
+  it('exibe motivo de solicitação em REAGENDAMENTO_SOLICITADO e oculta ações em CONCLUIDO', () => {
+    fixture.componentRef.setInput('agendamento', {
+      ...baseAgendamento,
+      status: 'REAGENDAMENTO_SOLICITADO',
+      motivo_alteracao: 'Viagem de trabalho inesperada',
+    } satisfies Agendamento);
+    fixture.componentRef.setInput('mode', 'RECEPTION');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Solicitação: Viagem de trabalho inesperada');
+
+    fixture.componentRef.setInput('agendamento', {
+      ...baseAgendamento,
+      status: 'CONCLUIDO',
+    } satisfies Agendamento);
+    fixture.detectChanges();
+
+    expect(el.querySelector('.timeline-card--done')).toBeTruthy();
+    expect(el.querySelectorAll('button').length).toBe(0);
+  });
+
+  it('exibe botão Retomar e estilo ao vivo no modo DOCTOR quando EM_ATENDIMENTO', () => {
+    const inProgress: Agendamento = {
+      ...baseAgendamento,
+      status: 'EM_ATENDIMENTO',
+    };
+
+    const consultSpy = vi.fn();
+    fixture.componentRef.setInput('agendamento', inProgress);
+    fixture.componentRef.setInput('mode', 'DOCTOR');
+    fixture.componentInstance.openConsultation.subscribe(consultSpy);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.timeline-card--live')).toBeTruthy();
+
+    const retomarBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Retomar'),
+    );
+    expect(retomarBtn).toBeTruthy();
+    retomarBtn!.click();
+
+    expect(consultSpy).toHaveBeenCalledWith(inProgress);
+  });
 });

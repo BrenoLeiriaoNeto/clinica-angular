@@ -66,8 +66,50 @@ describe('DoctorOccupancyCard', () => {
 
     const progressbar = el.querySelector('[role="progressbar"]');
     expect(progressbar?.getAttribute('aria-valuenow')).toBe('26');
+    expect(progressbar?.getAttribute('aria-label')).toContain('Dr. Henrique Vasconcelos');
+    expect(progressbar?.getAttribute('aria-label')).toContain('26%');
 
     const link = el.querySelector('a') as HTMLAnchorElement | null;
     expect(link?.getAttribute('href')).toBe('/agendamentos?medicoId=med-1');
+  });
+
+  it('destaca estado ao vivo quando há consulta em andamento', () => {
+    fixture.componentRef.setInput('summary', {
+      ...mockSummary,
+      emAtendimento: {
+        ...mockSummary.proximoAgendamento!,
+        status: 'EM_ATENDIMENTO',
+      },
+    } satisfies DoctorOccupancySummary);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.doctor-card--live')).toBeTruthy();
+    expect(el.textContent).toContain('Em atendimento');
+    expect(el.textContent).toContain('No consultório agora:');
+    expect(el.textContent).toContain('Lucas Mendes');
+  });
+
+  it('exibe estado Disponível e especialidade padrão quando não há atendimentos pendentes', () => {
+    fixture.componentRef.setInput('summary', {
+      ...mockSummary,
+      medico: {
+        ...mockSummary.medico,
+        especialidade: null,
+      },
+      ocupados: 0,
+      ocupacaoPercent: 0,
+      emAtendimento: null,
+      aguardandoCount: 0,
+      proximoAgendamento: null,
+    } satisfies DoctorOccupancySummary);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.doctor-card--live')).toBeNull();
+    expect(el.textContent).toContain('Clínica Geral');
+    expect(el.textContent).toContain('Disponível');
+    expect(el.textContent).toContain('Sem atendimentos pendentes hoje');
+    expect(el.textContent).toContain('0 / 19 horários');
   });
 });

@@ -160,7 +160,10 @@
               (change)="onMedicoSelectChange($event)"
             >
               @for (med of agendamentosService.medicos(); track med.id) {
-                <option [value]="med.id">
+                <option
+                  [value]="med.id"
+                  [selected]="med.id === selectedMedicoId()"
+                >
                   {{ med.nome_completo }}
                   @if (med.especialidade) {
                     — {{ med.especialidade }}

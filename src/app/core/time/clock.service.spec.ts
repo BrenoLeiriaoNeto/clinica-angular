@@ -25,11 +25,39 @@ describe('ClockService', () => {
     expect(service.now().getSeconds()).toBe(0);
   });
 
-  it('encerra o intervalo ao destruir o injector sem vazar timers', () => {
+  it('sincroniza imediatamente via sync() e ao retornar a aba para estado visible', () => {
+    const service = TestBed.inject(ClockService);
+    expect(service.now().getHours()).toBe(9);
+    expect(service.now().getMinutes()).toBe(0);
+
+    vi.setSystemTime(new Date(2026, 11, 1, 10, 15, 0));
+    service.sync();
+    expect(service.now().getHours()).toBe(10);
+    expect(service.now().getMinutes()).toBe(15);
+
+    const visibilitySpy = vi.spyOn(document, 'visibilityState', 'get');
+
+    visibilitySpy.mockReturnValue('hidden');
+    vi.setSystemTime(new Date(2026, 11, 1, 11, 0, 0));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(service.now().getHours()).toBe(10);
+
+    visibilitySpy.mockReturnValue('visible');
+    vi.setSystemTime(new Date(2026, 11, 1, 14, 30, 0));
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(service.now().getHours()).toBe(14);
+    expect(service.now().getMinutes()).toBe(30);
+
+    visibilitySpy.mockRestore();
+  });
+
+  it('encerra o intervalo e remove o listener de visibilidade ao destruir o injector', () => {
     const clearSpy = vi.spyOn(globalThis, 'clearInterval');
+    const removeListenerSpy = vi.spyOn(document, 'removeEventListener');
     TestBed.inject(ClockService);
 
     TestBed.resetTestingModule();
     expect(clearSpy).toHaveBeenCalledTimes(1);
+    expect(removeListenerSpy).toHaveBeenCalledWith('visibilitychange', expect.any(Function));
   });
 });
