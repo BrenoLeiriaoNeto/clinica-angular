@@ -1,6 +1,7 @@
 import {
   ApplicationConfig,
   inject,
+  LOCALE_ID,
   provideAppInitializer,
   provideBrowserGlobalErrorListeners,
 } from '@angular/core';
@@ -12,6 +13,10 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { supabaseInterceptor } from './core/http/supabase.interceptor';
 import { ThemeService } from './core/theme/theme.service';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
+import { registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
+
+registerLocaleData(localePt);
 
 export const appConfig: ApplicationConfig = {
   providers: [
@@ -32,5 +37,6 @@ export const appConfig: ApplicationConfig = {
       },
       ripple: true,
     }),
+    { provide: LOCALE_ID, useValue: 'pt-BR' },
   ],
 };

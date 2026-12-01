@@ -421,6 +421,17 @@
                   </td>
                   <td>
                     <app-status-badge [status]="ag.status" />
+                    @if (getOverdueLabel(ag); as overdue) {
+                      <div class="mt-xs">
+                        <span class="overdue-pill">
+                          <i
+                            class="pi pi-clock"
+                            aria-hidden="true"
+                          ></i>
+                          {{ overdue }}
+                        </span>
+                      </div>
+                    }
                   </td>
                   <td *appHasRole="'RECEPCIONISTA'">
                     <div class="data-table__actions">

@@ -92,4 +92,47 @@ describe('TimelineAppointmentCard', () => {
 
     expect(consultSpy).toHaveBeenCalledWith(confirmed);
   });
+
+  it('exibe pill de atraso e botão Registrar Falta quando AGENDADO ultrapassa 15 min', () => {
+    const pastStart = new Date(Date.now() - 40 * 60_000).toISOString();
+    const pastEnd = new Date(Date.now() - 10 * 60_000).toISOString();
+    const overdueAg: Agendamento = {
+      ...baseAgendamento,
+      status: 'AGENDADO',
+      data_hora_inicio: pastStart,
+      data_hora_fim: pastEnd,
+    };
+
+    const cancelSpy = vi.fn();
+    fixture.componentRef.setInput('agendamento', overdueAg);
+    fixture.componentRef.setInput('mode', 'RECEPTION');
+    fixture.componentInstance.cancelAppointment.subscribe(cancelSpy);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Atrasado há');
+
+    const faltaBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Registrar Falta'),
+    );
+    expect(faltaBtn).toBeTruthy();
+    faltaBtn!.click();
+    expect(cancelSpy).toHaveBeenCalledWith(overdueAg);
+  });
+
+  it('não marca como atrasado quando o paciente já fez check-in (CONFIRMADO)', () => {
+    const pastStart = new Date(Date.now() - 40 * 60_000).toISOString();
+    const pastEnd = new Date(Date.now() - 10 * 60_000).toISOString();
+    fixture.componentRef.setInput('agendamento', {
+      ...baseAgendamento,
+      status: 'CONFIRMADO',
+      data_hora_inicio: pastStart,
+      data_hora_fim: pastEnd,
+    });
+    fixture.componentRef.setInput('mode', 'RECEPTION');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).not.toContain('Atrasado há');
+  });
 });

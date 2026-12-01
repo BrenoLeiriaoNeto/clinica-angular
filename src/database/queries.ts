@@ -5,7 +5,7 @@ export const MOVIMENTACOES_SELECT =
   '*,medicamento:medicamentos(id,codigo_sku,nome,unidade_medida),gerente:perfis!gerente_responsavel_id(id,nome_completo),medico:perfis!medico_solicitante_id(id,nome_completo)';
 
 export const PACIENTE_AGENDAMENTOS_SELECT =
-  'id,paciente_id,medico_id,data_hora_inicio,data_hora_fim,status,observacoes,medico:perfis!medico_id(id,nome_completo,especialidade)';
+  'id,paciente_id,medico_id,data_hora_inicio,data_hora_fim,status,observacoes,motivo_alteracao,cobrar_taxa_cancelamento,atualizado_em,medico:perfis!medico_id(id,nome_completo,especialidade),atualizado_por:perfis!atualizado_por_id(id,nome_completo,role)';
 
 export const AGENDAMENTOS_SELECT =
-  '*,paciente:perfis!paciente_id(id,nome_completo,email,documento,telefone,data_nascimento),medico:perfis!medico_id(id,nome_completo,especialidade,documento)';
+  '*,paciente:perfis!paciente_id(id,nome_completo,email,documento,telefone,data_nascimento),medico:perfis!medico_id(id,nome_completo,especialidade,documento),atualizado_por:perfis!atualizado_por_id(id,nome_completo,role)';

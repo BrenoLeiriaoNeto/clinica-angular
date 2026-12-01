@@ -110,20 +110,19 @@
     <div class="dialog-form__row">
       <div class="dialog-form__field">
         <label for="ag-data">Data (Seg a Sex)</label>
-        <input
-          pInputText
-          id="ag-data"
-          type="date"
-          [min]="todayKey"
-          [formField]="agendamentoForm.data"
-          [attr.aria-invalid]="
-            agendamentoForm.data().touched() && agendamentoForm.data().invalid() ? 'true' : null
-          "
-          [attr.aria-describedby]="
-            agendamentoForm.data().touched() && agendamentoForm.data().invalid()
-              ? 'ag-data-err'
-              : null
-          "
+        <p-datepicker
+          inputId="ag-data"
+          dateFormat="dd/mm/yy"
+          placeholder="dd/mm/aaaa"
+          [minDate]="minDate"
+          [disabledDays]="disabledWeekDays"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          appendTo="body"
+          class="w-full"
+          inputStyleClass="w-full"
+          (onSelect)="onDateSelect($event)"
+          (onBlur)="onDateBlur()"
         />
         @if (agendamentoForm.data().touched() && agendamentoForm.data().invalid()) {
           <span

@@ -22,6 +22,16 @@
       <strong class="timeline-card__patient">{{ patientName() }}</strong>
       <app-status-badge [status]="agendamento().status" />
 
+      @if (overdueLabel(); as overdue) {
+        <span class="overdue-pill">
+          <i
+            class="pi pi-clock"
+            aria-hidden="true"
+          ></i>
+          {{ overdue }}
+        </span>
+      }
+
       @if (triagemMeta(); as triagem) {
         <span
           class="triage-pill"
@@ -114,15 +124,27 @@
           [ariaLabel]="'Reagendar consulta de ' + patientName()"
           (onClick)="reschedule.emit(agendamento())"
         />
-        <p-button
-          type="button"
-          icon="pi pi-times"
-          severity="danger"
-          [text]="true"
-          size="small"
-          [ariaLabel]="'Desmarcar consulta de ' + patientName()"
-          (onClick)="cancelAppointment.emit(agendamento())"
-        />
+        @if (overdueLabel()) {
+          <p-button
+            type="button"
+            label="Registrar Falta"
+            icon="pi pi-user-minus"
+            severity="danger"
+            [outlined]="true"
+            size="small"
+            (onClick)="cancelAppointment.emit(agendamento())"
+          />
+        } @else {
+          <p-button
+            type="button"
+            icon="pi pi-times"
+            severity="danger"
+            [text]="true"
+            size="small"
+            [ariaLabel]="'Desmarcar consulta de ' + patientName()"
+            (onClick)="cancelAppointment.emit(agendamento())"
+          />
+        }
       }
     } @else {
       @if (agendamento().status === 'CONFIRMADO') {

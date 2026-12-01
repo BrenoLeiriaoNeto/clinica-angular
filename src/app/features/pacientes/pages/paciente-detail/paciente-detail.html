@@ -167,7 +167,21 @@
                   <td>
                     <app-status-badge [status]="ag.status" />
                   </td>
-                  <td>{{ ag.observacoes || '—' }}</td>
+                  <td>
+                    <span>{{ ag.motivo_alteracao || ag.observacoes || '—' }}</span>
+                    @if (
+                      (ag.status === 'CANCELADO' || ag.status === 'FALTA_COBRADA') &&
+                        ag.atualizado_por?.nome_completo;
+                      as autor
+                    ) {
+                      <span class="data-table__secondary">
+                        Registrado por {{ autor }}
+                        @if (ag.atualizado_em) {
+                          em {{ ag.atualizado_em | date: 'dd/MM/yyyy HH:mm' }}
+                        }
+                      </span>
+                    }
+                  </td>
                 </tr>
               }
             </tbody>

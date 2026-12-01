@@ -22,8 +22,10 @@ import {
   ReagendarDesmarcarDialog,
 } from '../../components/reagendar-desmarcar-dialog/reagendar-desmarcar-dialog';
 import {
+  formatOverdueLabel,
   generateDaySlots,
   getNextBusinessDay,
+  getOverdueMinutes,
   isWeekend,
   normalizeLocalDate,
   toLocalDateKey,
@@ -42,6 +44,7 @@ import { HasRoleDirective } from '../../../../shared/directives/has-role.directi
 import { AgendaSlotCard } from '../../components/agenda-slot-card/agenda-slot-card';
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { ClockService } from '../../../../core/time/clock.service';
 
 type AgendaTab = 'GRADE' | 'FILA' | 'SOLICITACOES';
 
@@ -76,6 +79,7 @@ const QUEUE_STATUS_ORDER: Record<AgendamentoStatus, number> = {
 export class AgendaPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly authService = inject(AuthService);
+  private readonly clock = inject(ClockService);
   protected readonly agendamentosService = inject(AgendamentosService);
   protected readonly pacientesService = inject(PacientesService);
 
@@ -283,5 +287,10 @@ export class AgendaPage implements OnInit {
 
   protected canEditAppointment(ag: Agendamento): boolean {
     return ag.status !== 'CONCLUIDO' && ag.status !== 'CANCELADO' && ag.status !== 'FALTA_COBRADA';
+  }
+
+  protected getOverdueLabel(ag: Agendamento): string | null {
+    const mins = getOverdueMinutes(ag, this.clock.now());
+    return mins !== null ? formatOverdueLabel(mins) : null;
   }
 }

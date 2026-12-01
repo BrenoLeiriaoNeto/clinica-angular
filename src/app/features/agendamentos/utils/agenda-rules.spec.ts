@@ -1,8 +1,11 @@
 import { Agendamento } from '../models/agendamento.model';
 import {
   CLINIC_SLOT_TEMPLATES,
+  formatOverdueLabel,
   generateDaySlots,
   getNextBusinessDay,
+  getOverdueMinutes,
+  isAppointmentOverdue,
   parseLocalDateKey,
   toLocalDateKey,
   toLocalTimeKey,
@@ -118,5 +121,34 @@ describe('agenda-rules', () => {
     );
     expect(saturdaySlots.length).toBe(19);
     expect(saturdaySlots.every((s) => s.state === 'FIM_DE_SEMANA')).toBe(true);
+  });
+
+  it('identifica atraso apenas para AGENDADO acima de 15 minutos e formata o tempo decorrido', () => {
+    const start0900 = new Date(2026, 10, 30, 9, 0, 0).toISOString();
+
+    expect(
+      isAppointmentOverdue(
+        { status: 'AGENDADO', data_hora_inicio: start0900 },
+        new Date(2026, 10, 30, 9, 14, 0),
+      ),
+    ).toBe(false);
+
+    const overdue25 = getOverdueMinutes(
+      { status: 'AGENDADO', data_hora_inicio: start0900 },
+      new Date(2026, 10, 30, 9, 25, 0),
+    );
+    expect(overdue25).toBe(25);
+    expect(formatOverdueLabel(overdue25!)).toBe('Atrasado há 25 min');
+
+    expect(
+      isAppointmentOverdue(
+        { status: 'CONFIRMADO', data_hora_inicio: start0900 },
+        new Date(2026, 10, 30, 10, 30, 0),
+      ),
+    ).toBe(false);
+
+    expect(formatOverdueLabel(90)).toBe('Atrasado há 1h 30min');
+    expect(formatOverdueLabel(120)).toBe('Atrasado há 2h');
+    expect(formatOverdueLabel(1500)).toBe('Atrasado há 1 dia');
   });
 });
