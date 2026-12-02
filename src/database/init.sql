@@ -203,6 +203,25 @@ CREATE TABLE IF NOT EXISTS public.receituario_itens (
   instrucoes TEXT
   );
 
+-- 3.9 Anamnese (Ficha clínica viva - 1 registro atualizável por paciente)
+CREATE TABLE IF NOT EXISTS public.anamneses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  paciente_id UUID NOT NULL UNIQUE REFERENCES public.perfis(id) ON DELETE CASCADE,
+  tipo_sanguineo TEXT CHECK (
+    tipo_sanguineo IS NULL
+    OR tipo_sanguineo IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+  ),
+  alergias TEXT,
+  condicoes_cronicas TEXT,
+  medicacoes_uso_continuo TEXT,
+  cirurgias_previas TEXT,
+  historico_familiar TEXT,
+  observacoes_gerais TEXT,
+  atualizado_por_id UUID REFERENCES public.perfis(id),
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- ============================================================================
 -- 4. TRIGGERS DE INTEGRIDADE E FUNÇÕES ATÔMICAS DE ESTOQUE
 -- ============================================================================
@@ -694,6 +713,48 @@ CREATE TRIGGER trg_agendamentos_regras
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_regras_agendamento();
 
+CREATE OR REPLACE FUNCTION public.fn_validar_anamnese()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_paciente_role TEXT;
+BEGIN
+  NEW.atualizado_em := NOW();
+
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos podem registrar ou atualizar anamneses.';
+  END IF;
+
+  SELECT role::TEXT INTO v_paciente_role
+  FROM public.perfis
+  WHERE id = NEW.paciente_id;
+
+  IF v_paciente_role IS DISTINCT FROM 'PACIENTE' THEN
+    RAISE EXCEPTION 'A anamnese deve estar vinculada a um perfil de paciente válido.';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.paciente_id IS DISTINCT FROM OLD.paciente_id THEN
+    RAISE EXCEPTION 'Não é permitido transferir uma anamnese para outro paciente.';
+  END IF;
+
+  NEW.atualizado_por_id := auth.uid();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validar_anamnese ON public.anamneses;
+CREATE TRIGGER trg_validar_anamnese
+  BEFORE INSERT OR UPDATE ON public.anamneses
+  FOR EACH ROW
+  EXECUTE FUNCTION public.fn_validar_anamnese();
+
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO
 -- ============================================================================
@@ -706,6 +767,7 @@ ALTER TABLE public.agendamentos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.consultas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.receituarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.receituario_itens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.anamneses ENABLE ROW LEVEL SECURITY;
 
 -- PERFIS
 DROP POLICY IF EXISTS "perfis_leitura_autenticada" ON public.perfis;
@@ -867,6 +929,26 @@ CREATE POLICY "receituario_itens_select" ON public.receituario_itens
 
 CREATE POLICY "receituario_itens_insert_medico" ON public.receituario_itens
   FOR INSERT TO authenticated
+  WITH CHECK (public.current_app_role() = 'MEDICO');
+
+-- ANAMNESES
+DROP POLICY IF EXISTS anamneses_select_restrito ON public.anamneses;
+CREATE POLICY anamneses_select_restrito ON public.anamneses
+  FOR SELECT
+  USING (
+    public.current_app_role() = 'MEDICO'
+    OR (public.current_app_role() = 'PACIENTE' AND paciente_id = auth.uid())
+  );
+
+DROP POLICY IF EXISTS anamneses_insert_medico ON public.anamneses;
+CREATE POLICY anamneses_insert_medico ON public.anamneses
+  FOR INSERT
+  WITH CHECK (public.current_app_role() = 'MEDICO');
+
+DROP POLICY IF EXISTS anamneses_update_medico ON public.anamneses;
+CREATE POLICY anamneses_update_medico ON public.anamneses
+  FOR UPDATE
+  USING (public.current_app_role() = 'MEDICO')
   WITH CHECK (public.current_app_role() = 'MEDICO');
 
 -- ============================================================================
@@ -1057,6 +1139,7 @@ INSERT INTO public.receituarios (
     )
   ON CONFLICT (id) DO NOTHING;
 
+-- Seed Anamnese
 INSERT INTO public.receituario_itens (
   id, receituario_id, medicamento_id, dosagem, frequencia, duracao_dias, instrucoes
 ) VALUES
@@ -1088,3 +1171,33 @@ INSERT INTO public.receituario_itens (
       'Uso apenas sintomático.'
     )
   ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.anamneses (
+  paciente_id,
+  tipo_sanguineo,
+  alergias,
+  condicoes_cronicas,
+  medicacoes_uso_continuo,
+  cirurgias_previas,
+  historico_familiar,
+  observacoes_gerais,
+  atualizado_por_id
+)
+SELECT
+  p.id,
+  'O+',
+  'Dipirona sódica (urticária leve)',
+  'Hipertensão arterial estágio 1 controlada',
+  'Losartana Potássica 50mg — 1x ao dia pela manhã',
+  'Apendicectomia (2016), sem intercorrências',
+  'Pai hipertenso; mãe com hipotireoidismo',
+  'Pratica caminhada 3x por semana. Nega tabagismo.',
+  m.id
+FROM public.perfis p
+CROSS JOIN LATERAL (
+  SELECT id FROM public.perfis WHERE role = 'MEDICO' ORDER BY criado_em ASC LIMIT 1
+) m
+WHERE p.email = 'paciente@medicore.com'
+ON CONFLICT (paciente_id) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';
