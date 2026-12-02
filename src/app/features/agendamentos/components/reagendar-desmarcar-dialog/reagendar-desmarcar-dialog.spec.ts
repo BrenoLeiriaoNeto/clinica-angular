@@ -4,8 +4,10 @@ import { MessageService } from '@openng/optimus-ui/api';
 import { of, throwError } from 'rxjs';
 import { Agendamento, MedicoResumo } from '../../models/agendamento.model';
 import { AgendamentosService } from '../../services/agendamentos.service';
-import { buildSlotRange } from '../../utils/agenda-rules';
+import { buildSlotRange, parseLocalDateKey } from '../../utils/agenda-rules';
 import { ReagendarDesmarcarDialog } from './reagendar-desmarcar-dialog';
+import { By } from '@angular/platform-browser';
+import { DatePicker } from '@openng/optimus-ui/datepicker';
 
 describe('ReagendarDesmarcarDialog', () => {
   let fixture: ComponentFixture<ReagendarDesmarcarDialog>;
@@ -117,7 +119,7 @@ describe('ReagendarDesmarcarDialog', () => {
     expect(el.querySelector('#panel-reagendar')).toBeTruthy();
 
     const dateInput = el.querySelector('#reag-data') as HTMLInputElement;
-    expect(dateInput.value).toBe('2026-12-01');
+    expect(dateInput.value).toBe('01/12/2026');
     expect(el.querySelector('#reag-hora option[value="14:30"]')).toBeTruthy();
 
     const form = el.querySelector('#panel-reagendar form') as HTMLFormElement;
@@ -148,10 +150,9 @@ describe('ReagendarDesmarcarDialog', () => {
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    const dateInput = el.querySelector('#reag-data') as HTMLInputElement;
-    dateInput.value = '2026-12-05'; // Sábado
-    dateInput.dispatchEvent(new Event('input', { bubbles: true }));
-    dateInput.dispatchEvent(new Event('blur'));
+    const pickerDe = fixture.debugElement.query(By.directive(DatePicker));
+    expect(pickerDe).toBeTruthy();
+    pickerDe.triggerEventHandler('onSelect', parseLocalDateKey('2026-12-05'));
     fixture.detectChanges();
 
     expect(el.querySelector('#reag-data-err')?.textContent).toContain(

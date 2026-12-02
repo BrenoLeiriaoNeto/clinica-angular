@@ -16,6 +16,15 @@
           {{ ag.paciente?.nome_completo ?? 'Paciente' }}
         </strong>
         <app-status-badge [status]="ag.status" />
+        @if (overdueLabel(); as overdue) {
+          <span class="overdue-pill">
+            <i
+              class="pi pi-clock"
+              aria-hidden="true"
+            ></i>
+            {{ overdue }}
+          </span>
+        }
         @if (triagemMeta(); as triagem) {
           <span
             class="triage-pill"
@@ -40,6 +49,19 @@
       <span class="slot-card__blocked-msg">
         {{ slot().motivoIndisponibilidade }}
       </span>
+    }
+    @if (!slot().agendamento && ultimoCancelado(); as hist) {
+      <p class="audit-caption">
+        <i
+          class="pi pi-history"
+          aria-hidden="true"
+        ></i>
+        {{ hist.status === 'FALTA_COBRADA' ? 'Falta cobrada' : 'Cancelamento' }}
+        ({{ hist.paciente?.nome_completo ?? 'Paciente' }})
+        @if (hist.atualizado_por?.nome_completo; as autor) {
+          — por {{ autor }} em {{ hist.atualizado_em | date: 'dd/MM HH:mm' }}
+        }
+      </p>
     }
   </div>
 
@@ -80,15 +102,27 @@
             [ariaLabel]="'Reagendar consulta de ' + (ag.paciente?.nome_completo ?? 'paciente')"
             (onClick)="reschedule.emit(ag)"
           />
-          <p-button
-            type="button"
-            icon="pi pi-times"
-            severity="danger"
-            [text]="true"
-            size="small"
-            [ariaLabel]="'Desmarcar consulta de ' + (ag.paciente?.nome_completo ?? 'paciente')"
-            (onClick)="cancelAppointment.emit(ag)"
-          />
+          @if (overdueLabel()) {
+            <p-button
+              type="button"
+              label="Registrar Falta"
+              icon="pi pi-user-minus"
+              severity="danger"
+              [outlined]="true"
+              size="small"
+              (onClick)="cancelAppointment.emit(ag)"
+            />
+          } @else {
+            <p-button
+              type="button"
+              icon="pi pi-times"
+              severity="danger"
+              [text]="true"
+              size="small"
+              [ariaLabel]="'Desmarcar consulta de ' + (ag.paciente?.nome_completo ?? 'paciente')"
+              (onClick)="cancelAppointment.emit(ag)"
+            />
+          }
         }
       }
     </div>

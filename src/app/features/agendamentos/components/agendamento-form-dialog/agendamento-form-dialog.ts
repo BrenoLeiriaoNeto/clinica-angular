@@ -8,6 +8,8 @@ import {
   model,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import { AgendamentosService } from '../../services/agendamentos.service';
 import { MessageService } from '@openng/optimus-ui/api';
@@ -19,6 +21,7 @@ import {
   getNextBusinessDay,
   isActiveSlotStatus,
   isWeekend,
+  normalizeLocalDate,
   parseLocalDateKey,
   toLocalDateKey,
   validateAppointmentSlot,
@@ -28,7 +31,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
 import { Dialog } from '@openng/optimus-ui/dialog';
-import { InputText } from '@openng/optimus-ui/inputtext';
+import { DatePicker } from '@openng/optimus-ui/datepicker';
 
 interface AgendamentoFormModel {
   paciente_id: string;
@@ -40,13 +43,17 @@ interface AgendamentoFormModel {
 
 @Component({
   selector: 'app-agendamento-form-dialog',
-  imports: [Button, FormField, Message, InputText, Dialog],
+  imports: [Button, FormField, Message, Dialog, DatePicker],
   templateUrl: './agendamento-form-dialog.html',
 })
 export class AgendamentoFormDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly agendamentosService = inject(AgendamentosService);
   private readonly messageService = inject(MessageService);
+
+  private readonly datePickerRef = viewChild(DatePicker);
+  private lastSyncedPicker: DatePicker | undefined;
+  private lastSyncedDateKey: string | null = null;
 
   readonly visible = model<boolean>(false);
   readonly medicos = input.required<MedicoResumo[]>();
@@ -57,9 +64,11 @@ export class AgendamentoFormDialog {
   readonly preselectedTime = input<string | null>(null);
   readonly created = output<Agendamento>();
 
-  protected readonly todayKey = toLocalDateKey(new Date());
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
+  protected readonly minDate = normalizeLocalDate(new Date());
+  protected readonly disabledWeekDays = [0, 6];
+  protected readonly selectedDateKey = computed(() => this.formModel().data);
 
   protected readonly pacientesAtivos = computed(() => this.pacientes().filter((pac) => pac.ativo));
 
@@ -130,14 +139,42 @@ export class AgendamentoFormDialog {
   constructor() {
     effect(() => {
       if (!this.visible()) return;
-      this.submitError.set(null);
 
-      this.agendamentoForm().reset({
-        paciente_id: '',
-        medico_id: this.preselectedMedicoId() ?? this.medicos()[0]?.id ?? '',
-        data: this.preselectedDateKey() ?? toLocalDateKey(getNextBusinessDay()),
-        hora_inicio: this.preselectedTime() ?? '',
-        observacoes: '',
+      const medicoId = this.preselectedMedicoId() ?? this.medicos()[0]?.id ?? '';
+      const dateKey = this.preselectedDateKey() ?? toLocalDateKey(getNextBusinessDay());
+      const time = this.preselectedTime() ?? '';
+
+      untracked(() => {
+        this.submitError.set(null);
+        this.agendamentoForm().reset({
+          paciente_id: '',
+          medico_id: medicoId,
+          data: dateKey,
+          hora_inicio: time,
+          observacoes: '',
+        });
+      });
+    });
+
+    effect(() => {
+      const picker = this.datePickerRef();
+      const dateKey = this.selectedDateKey();
+
+      if (!picker) {
+        this.lastSyncedPicker = undefined;
+        this.lastSyncedDateKey = null;
+        return;
+      }
+
+      if (picker === this.lastSyncedPicker && dateKey === this.lastSyncedDateKey) {
+        return;
+      }
+
+      this.lastSyncedPicker = picker;
+      this.lastSyncedDateKey = dateKey;
+
+      untracked(() => {
+        picker.writeValue(dateKey ? parseLocalDateKey(dateKey) : null);
       });
     });
   }
@@ -188,5 +225,20 @@ export class AgendamentoFormDialog {
           );
         },
       });
+  }
+
+  protected onDateSelect(date: Date): void {
+    const nextDateKey = toLocalDateKey(normalizeLocalDate(date));
+    this.lastSyncedDateKey = nextDateKey;
+    this.formModel.update((prev) => ({
+      ...prev,
+      data: nextDateKey,
+      hora_inicio: prev.data === nextDateKey ? prev.hora_inicio : '',
+    }));
+    this.agendamentoForm.data().markAsTouched();
+  }
+
+  protected onDateBlur(): void {
+    this.agendamentoForm.data().markAsTouched();
   }
 }

@@ -19,9 +19,17 @@ export interface PacienteAgendamentoResumo {
   data_hora_fim: string;
   status: string;
   observacoes: string | null;
+  motivo_alteracao?: string | null;
+  cobrar_taxa_cancelamento?: boolean;
+  atualizado_em?: string;
   medico?: {
     id: string;
     nome_completo: string;
     especialidade: string | null;
+  } | null;
+  atualizado_por?: {
+    id: string;
+    nome_completo: string;
+    role: string;
   } | null;
 }

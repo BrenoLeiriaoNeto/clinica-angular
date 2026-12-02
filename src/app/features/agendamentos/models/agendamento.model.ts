@@ -38,6 +38,12 @@ export interface Agendamento {
   notas_triagem: string | null;
   criado_em: string;
   atualizado_em: string;
+  atualizado_por_id?: string | null;
+  atualizado_por?: {
+    id: string;
+    nome_completo: string;
+    role: string;
+  } | null;
   paciente?: {
     id: string;
     nome_completo: string;

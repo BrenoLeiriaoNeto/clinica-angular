@@ -158,7 +158,8 @@ CREATE TABLE IF NOT EXISTS public.agendamentos (
 
 ALTER TABLE public.agendamentos
   ADD COLUMN IF NOT EXISTS classificacao_triagem public.triagem_nivel,
-  ADD COLUMN IF NOT EXISTS notas_triagem TEXT;
+  ADD COLUMN IF NOT EXISTS notas_triagem TEXT,
+  ADD COLUMN IF NOT EXISTS atualizado_por_id UUID REFERENCES public.perfis(id);
 
 CREATE UNIQUE INDEX IF NOT EXISTS uq_agendamentos_medico_horario_ativo
   ON public.agendamentos (medico_id, data_hora_inicio)
@@ -614,6 +615,8 @@ BEGIN
   IF current_user IN ('postgres', 'service_role') THEN
     RETURN NEW;
   END IF;
+
+  NEW.atualizado_por_id := auth.uid();
 
   IF TG_OP = 'UPDATE' AND public.current_app_role() = 'PACIENTE' THEN
     IF NEW.paciente_id IS DISTINCT FROM OLD.paciente_id

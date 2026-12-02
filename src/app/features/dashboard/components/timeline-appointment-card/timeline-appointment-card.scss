@@ -1,0 +1,137 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.timeline-card {
+  display: grid;
+  grid-template-columns: 76px 1fr auto;
+  align-items: center;
+  gap: $space-md;
+  padding: 0.85rem $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  border-left: 4px solid $surface-border;
+  background: $surface-card;
+  transition: border-color 0.15s ease;
+
+  @include respond-down(sm) {
+    grid-template-columns: 1fr;
+    gap: $space-sm;
+  }
+
+  &--live {
+    border-left-color: $primary-color;
+    background: var(--app-surface-subtle);
+  }
+
+  &--emergency {
+    border-left-color: $triage-emergency;
+  }
+
+  &--very-urgent {
+    border-left-color: $triage-very-urgent;
+  }
+
+  &--urgent {
+    border-left-color: $triage-urgent;
+  }
+
+  &--standard {
+    border-left-color: $triage-standard;
+  }
+
+  &--non-urgent {
+    border-left-color: $triage-non-urgent;
+  }
+
+  &--done {
+    background: var(--app-surface-subtle);
+  }
+
+  &__time {
+    display: flex;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+    padding-right: $space-sm;
+    border-right: 1px solid $surface-border;
+
+    @include respond-down(sm) {
+      flex-direction: row;
+      align-items: baseline;
+      gap: $space-xs;
+      border-right: none;
+      padding-right: 0;
+    }
+
+    strong {
+      font-size: 1rem;
+      color: $text-color;
+    }
+
+    span {
+      font-size: 0.78rem;
+      color: $text-muted;
+    }
+  }
+
+  &__content {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.3rem;
+  }
+
+  &__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-xs;
+  }
+
+  &__patient {
+    font-size: 0.96rem;
+    color: $text-color;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-md;
+    font-size: 0.8rem;
+    color: $text-muted;
+
+    span {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+
+    i {
+      font-size: 0.75rem;
+      color: $primary-color;
+    }
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+
+  &__request {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--app-status-warn);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.25rem;
+    flex-wrap: wrap;
+  }
+}

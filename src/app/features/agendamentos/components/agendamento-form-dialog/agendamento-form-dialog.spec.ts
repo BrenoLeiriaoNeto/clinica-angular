@@ -5,8 +5,10 @@ import { of, throwError } from 'rxjs';
 import { Paciente } from '../../../pacientes/models/paciente.model';
 import { Agendamento, MedicoResumo } from '../../models/agendamento.model';
 import { AgendamentosService } from '../../services/agendamentos.service';
-import { buildSlotRange } from '../../utils/agenda-rules';
+import { buildSlotRange, parseLocalDateKey } from '../../utils/agenda-rules';
 import { AgendamentoFormDialog } from './agendamento-form-dialog';
+import { By } from '@angular/platform-browser';
+import { DatePicker } from '@openng/optimus-ui/datepicker';
 
 describe('AgendamentoFormDialog', () => {
   let fixture: ComponentFixture<AgendamentoFormDialog>;
@@ -115,13 +117,12 @@ describe('AgendamentoFormDialog', () => {
     fixture.detectChanges();
   }
 
-  function setDate(value: string): void {
-    const input = fixture.nativeElement.querySelector('#ag-data') as HTMLInputElement;
-    input.value = value;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.dispatchEvent(new Event('blur'));
+  const setDate = (dateKey: string) => {
+    const pickerDe = fixture.debugElement.query(By.directive(DatePicker));
+    expect(pickerDe).toBeTruthy();
+    pickerDe.triggerEventHandler('onSelect', parseLocalDateKey(dateKey));
     fixture.detectChanges();
-  }
+  };
 
   it('lists only active pacientes and validates weekend, conflict, and required fields', () => {
     fixture.componentRef.setInput('preselectedMedicoId', 'med-1');

@@ -9,13 +9,18 @@ import {
   model,
   output,
   signal,
+  untracked,
+  viewChild,
 } from '@angular/core';
 import {
   buildSlotRange,
   generateDaySlots,
   getNextBusinessDay,
   isActiveSlotStatus,
+  isAppointmentOverdue,
   isWeekend,
+  normalizeLocalDate,
+  OVERDUE_NO_SHOW_DEFAULT_REASON,
   parseLocalDateKey,
   toLocalDateKey,
   toLocalTimeKey,
@@ -32,7 +37,8 @@ import { Message } from '@openng/optimus-ui/message';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { Dialog } from '@openng/optimus-ui/dialog';
 import { DatePipe } from '@angular/common';
-import { InputText } from '@openng/optimus-ui/inputtext';
+import { DatePicker } from '@openng/optimus-ui/datepicker';
+import { ClockService } from '../../../../core/time/clock.service';
 
 export type AlteracaoAgendaMode = 'REAGENDAR' | 'DESMARCAR';
 
@@ -50,12 +56,17 @@ interface DesmarcarFormModel {
 @Component({
   selector: 'app-reagendar-desmarcar-dialog',
   templateUrl: './reagendar-desmarcar-dialog.html',
-  imports: [Button, FormField, Message, DatePipe, InputText, StatusBadge, Dialog],
+  imports: [Button, FormField, Message, DatePipe, StatusBadge, Dialog, DatePicker],
 })
 export class ReagendarDesmarcarDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly agendamentosService = inject(AgendamentosService);
   private readonly messageService = inject(MessageService);
+  private readonly clock = inject(ClockService);
+
+  private readonly datePickerRef = viewChild(DatePicker);
+  private lastSyncedPicker: DatePicker | undefined;
+  private lastSyncedDateKey: string | null = null;
 
   readonly visible = model<boolean>(false);
   readonly agendamento = input<Agendamento | null>(null);
@@ -64,9 +75,11 @@ export class ReagendarDesmarcarDialog {
   readonly agendamentos = input.required<Agendamento[]>();
   readonly updated = output<Agendamento>();
 
-  protected readonly todayKey = toLocalDateKey(new Date());
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
+  protected readonly minDate = normalizeLocalDate(new Date());
+  protected readonly disabledWeekDays = [0, 6];
+  protected readonly selectedDateKey = computed(() => this.reagendarModel().data);
 
   protected readonly mode = linkedSignal<
     { visible: boolean; initial: AlteracaoAgendaMode },
@@ -79,7 +92,7 @@ export class ReagendarDesmarcarDialog {
   protected readonly willChargeFee = computed(() => {
     const ag = this.agendamento();
 
-    return ag ? willChargeCancellationFee(ag.data_hora_inicio) : false;
+    return ag ? willChargeCancellationFee(ag.data_hora_inicio, this.clock.now()) : false;
   });
 
   protected readonly reagendarModel = signal<ReagendarFormModel>({
@@ -151,25 +164,52 @@ export class ReagendarDesmarcarDialog {
     effect(() => {
       if (!this.visible()) return;
       const ag = this.agendamento();
-      this.submitError.set(null);
 
-      if (!ag) return;
+      untracked(() => {
+        this.submitError.set(null);
+        if (!ag) return;
 
-      const suggested = ag.horario_sugerido_paciente
-        ? new Date(ag.horario_sugerido_paciente)
-        : null;
+        const suggested = ag.horario_sugerido_paciente
+          ? new Date(ag.horario_sugerido_paciente)
+          : null;
+        const suggestedValid = suggested !== null && !Number.isNaN(suggested.getTime());
 
-      const suggestedValid = suggested !== null && !Number.isNaN(suggested.getTime());
+        this.reagendarForm().reset({
+          medico_id: ag.medico_id,
+          data: suggestedValid ? toLocalDateKey(suggested) : toLocalDateKey(getNextBusinessDay()),
+          hora_inicio: suggestedValid ? toLocalTimeKey(suggested) : '',
+          motivo_alteracao: ag.motivo_alteracao ?? '',
+        });
 
-      this.reagendarForm().reset({
-        medico_id: ag.medico_id,
-        data: suggestedValid ? toLocalDateKey(suggested) : toLocalDateKey(getNextBusinessDay()),
-        hora_inicio: suggestedValid ? toLocalTimeKey(suggested) : '',
-        motivo_alteracao: ag.motivo_alteracao ?? '',
+        const defaultCancelReason =
+          ag.motivo_alteracao?.trim() ||
+          (isAppointmentOverdue(ag) ? OVERDUE_NO_SHOW_DEFAULT_REASON : '');
+
+        this.desmarcarForm().reset({
+          motivo_alteracao: defaultCancelReason,
+        });
       });
+    });
 
-      this.desmarcarForm().reset({
-        motivo_alteracao: ag.motivo_alteracao ?? '',
+    effect(() => {
+      const picker = this.datePickerRef();
+      const dateKey = this.selectedDateKey();
+
+      if (!picker) {
+        this.lastSyncedPicker = undefined;
+        this.lastSyncedDateKey = null;
+        return;
+      }
+
+      if (picker === this.lastSyncedPicker && dateKey === this.lastSyncedDateKey) {
+        return;
+      }
+
+      this.lastSyncedPicker = picker;
+      this.lastSyncedDateKey = dateKey;
+
+      untracked(() => {
+        picker.writeValue(dateKey ? parseLocalDateKey(dateKey) : null);
       });
     });
   }
@@ -263,5 +303,20 @@ export class ReagendarDesmarcarDialog {
           );
         },
       });
+  }
+
+  protected onDateSelect(date: Date): void {
+    const nextDateKey = toLocalDateKey(normalizeLocalDate(date));
+    this.lastSyncedDateKey = nextDateKey;
+    this.reagendarModel.update((prev) => ({
+      ...prev,
+      data: nextDateKey,
+      hora_inicio: prev.data === nextDateKey ? prev.hora_inicio : '',
+    }));
+    this.reagendarForm.data().markAsTouched();
+  }
+
+  protected onDateBlur(): void {
+    this.reagendarForm.data().markAsTouched();
   }
 }

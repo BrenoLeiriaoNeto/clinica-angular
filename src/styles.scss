@@ -117,6 +117,24 @@
   --p-datepicker-date-selected-color: #ffffff;
   --p-datepicker-today-background: var(--app-surface-subtle);
   --p-datepicker-today-color: var(--app-primary-color);
+
+  --p-datepicker-dropdown-background: var(--app-surface-subtle);
+  --p-datepicker-dropdown-hover-background: color-mix(
+    in srgb,
+    var(--app-primary-color) 16%,
+    var(--app-surface-subtle)
+  );
+  --p-datepicker-dropdown-active-background: color-mix(
+    in srgb,
+    var(--app-primary-color) 24%,
+    var(--app-surface-subtle)
+  );
+  --p-datepicker-dropdown-color: var(--app-text-muted);
+  --p-datepicker-dropdown-hover-color: var(--app-primary-color);
+  --p-datepicker-dropdown-active-color: var(--app-primary-color);
+  --p-datepicker-dropdown-border-color: var(--app-surface-border);
+  --p-datepicker-dropdown-hover-border-color: var(--app-surface-border);
+  --p-datepicker-dropdown-active-border-color: var(--app-primary-color);
 }
 
 :root.app-dark .p-datepicker {

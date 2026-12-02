@@ -1,0 +1,133 @@
+@use "variables" as *;
+
+.doctor-card {
+  background: $surface-card;
+  border: 1px solid $surface-border;
+  border-radius: $radius-lg;
+  padding: $space-md;
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+
+  &--live {
+    border-top: 3px solid $primary-color;
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-sm;
+  }
+
+  &__name {
+    margin: 0;
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: $text-color;
+  }
+
+  &__specialty {
+    font-size: 0.8rem;
+    color: $text-muted;
+  }
+
+  &__badge {
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 9999px;
+    background: var(--app-surface-subtle);
+    color: $text-muted;
+    border: 1px solid $surface-border;
+    white-space: nowrap;
+
+    &--live {
+      background: color-mix(in srgb, var(--app-primary-color) 14%, transparent);
+      color: $primary-color;
+      border-color: color-mix(in srgb, var(--app-primary-color) 45%, transparent);
+    }
+
+    &--waiting {
+      background: color-mix(in srgb, var(--app-status-success) 14%, transparent);
+      color: var(--app-status-success);
+      border-color: color-mix(in srgb, var(--app-status-success) 45%, transparent);
+    }
+  }
+
+  &__status {
+    padding: $space-xs $space-sm;
+    border-radius: $radius-md;
+    background: var(--app-surface-subtle);
+    font-size: 0.83rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+
+    strong {
+      color: $text-color;
+    }
+  }
+
+  &__status-label {
+    color: $text-muted;
+    font-size: 0.76rem;
+  }
+
+  &__occupancy {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__occupancy-meta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.78rem;
+    color: $text-muted;
+
+    strong {
+      color: $text-color;
+      font-variant-numeric: tabular-nums;
+    }
+  }
+
+  &__bar {
+    height: 6px;
+    width: 100%;
+    border-radius: 9999px;
+    background: var(--app-surface-subtle);
+    border: 1px solid $surface-border;
+    overflow: hidden;
+  }
+
+  &__bar-fill {
+    height: 100%;
+    border-radius: 9999px;
+    background: $primary-color;
+    transition: width 0.25s ease;
+  }
+
+  &__link {
+    margin-top: auto;
+    padding-top: $space-xs;
+    border-top: 1px solid $surface-border;
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.83rem;
+    font-weight: 600;
+    color: $primary-color;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+      border-radius: 4px;
+    }
+  }
+}

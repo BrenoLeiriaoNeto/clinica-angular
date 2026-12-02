@@ -2,6 +2,9 @@ import { Agendamento, AgendaSlot, AgendaTurno } from '../models/agendamento.mode
 
 export const SLOT_DURATION_MINUTES = 30;
 export const MIN_ADVANCE_MINUTES = 120;
+export const OVERDUE_TOLERANCE_MINUTES = 15;
+export const OVERDUE_NO_SHOW_DEFAULT_REASON =
+  'Não compareceu ao horário agendado (tolerância de 15 min excedida)';
 
 interface SlotTemplate {
   turno: AgendaTurno;
@@ -229,4 +232,39 @@ export function generateDaySlots(
       motivoIndisponibilidade: null,
     };
   });
+}
+
+export function getOverdueMinutes(
+  agendamento: Pick<Agendamento, 'status' | 'data_hora_inicio'>,
+  now: Date = new Date(),
+): number | null {
+  if (agendamento.status !== 'AGENDADO') return null;
+
+  const startMs = new Date(agendamento.data_hora_inicio).getTime();
+  if (Number.isNaN(startMs)) return null;
+
+  const diffMinutes = Math.floor((now.getTime() - startMs) / 60_000);
+  return diffMinutes >= OVERDUE_TOLERANCE_MINUTES ? diffMinutes : null;
+}
+
+export function isAppointmentOverdue(
+  agendamento: Pick<Agendamento, 'status' | 'data_hora_inicio'>,
+  now: Date = new Date(),
+): boolean {
+  return getOverdueMinutes(agendamento, now) !== null;
+}
+
+export function formatOverdueLabel(overdueMinutes: number): string {
+  if (overdueMinutes >= 1440) {
+    const days = Math.floor(overdueMinutes / 1440);
+    return days === 1 ? 'Atrasado há 1 dia' : `Atrasado há ${days} dias`;
+  }
+
+  if (overdueMinutes >= 60) {
+    const hours = Math.floor(overdueMinutes / 60);
+    const mins = overdueMinutes % 60;
+    return mins > 0 ? `Atrasado há ${hours}h ${mins}min` : `Atrasado há ${hours}h`;
+  }
+
+  return `Atrasado há ${overdueMinutes} min`;
 }

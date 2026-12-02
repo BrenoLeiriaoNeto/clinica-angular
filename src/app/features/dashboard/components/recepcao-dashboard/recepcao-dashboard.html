@@ -1,0 +1,355 @@
+<section class="page-container">
+  <app-page-header
+    [title]="headerTitle()"
+    subtitle="Torre de controle da recepção • acompanhamento do turno, check-ins e pendências"
+  >
+    <p-button
+      type="button"
+      label="Atualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="agendamentosService.isLoading()"
+      (onClick)="reload()"
+    />
+    <p-button
+      type="button"
+      label="Novo Paciente"
+      icon="pi pi-user-plus"
+      severity="secondary"
+      [outlined]="true"
+      (onClick)="openNovoPaciente()"
+    />
+    <p-button
+      type="button"
+      label="Novo Agendamento"
+      icon="pi pi-calendar-plus"
+      (onClick)="openNovoAgendamento()"
+    />
+  </app-page-header>
+
+  <div
+    class="shift-banner"
+    role="status"
+    aria-live="polite"
+  >
+    <span
+      class="shift-pill"
+      [class.shift-pill--active]="shiftStatus().tone === 'active'"
+      [class.shift-pill--break]="shiftStatus().tone === 'break'"
+      [class.shift-pill--closed]="shiftStatus().tone === 'closed'"
+    >
+      <span
+        class="shift-pill__dot"
+        aria-hidden="true"
+      ></span>
+      {{ shiftStatus().label }}
+    </span>
+    <span class="shift-banner__detail">
+      {{ today() | date: 'dd/MM/yyyy' }} • {{ shiftStatus().detail }}
+    </span>
+  </div>
+
+  <div
+    class="kpi-grid"
+    aria-label="Indicadores operacionais do turno"
+  >
+    <article class="kpi-card kpi-card--info">
+      <span class="kpi-card__label">Agendados Hoje</span>
+      <strong class="kpi-card__value">{{ filaDoDiaOrdenada().length }}</strong>
+      <span class="kpi-card__hint">{{ concluidosHojeCount() }} consulta(s) concluída(s)</span>
+    </article>
+
+    <article
+      class="kpi-card"
+      [class.kpi-card--danger]="altaPrioridadeCount() > 0"
+      [class.kpi-card--success]="altaPrioridadeCount() === 0"
+    >
+      <span class="kpi-card__label">Na Sala de Espera</span>
+      <strong class="kpi-card__value">{{ confirmadosHoje().length }}</strong>
+      <span class="kpi-card__hint">
+        @if (altaPrioridadeCount() > 0) {
+          {{ altaPrioridadeCount() }} com prioridade alta (Manchester)
+        } @else {
+          Check-in realizado aguardando chamada
+        }
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-card__label">Em Atendimento</span>
+      <strong class="kpi-card__value">{{ emAtendimentoHoje().length }}</strong>
+      <span class="kpi-card__hint">Pacientes no consultório agora</span>
+    </article>
+
+    <article
+      class="kpi-card"
+      [class.kpi-card--warn]="agendamentosService.solicitacoesReagendamento().length > 0"
+    >
+      <span class="kpi-card__label">Pendências do Portal</span>
+      <strong class="kpi-card__value">
+        {{ agendamentosService.solicitacoesReagendamento().length }}
+      </strong>
+      <span class="kpi-card__hint">Solicitações de reagendamento</span>
+    </article>
+  </div>
+
+  @if (agendamentosService.error(); as errorMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errorMsg }}
+      </p-message>
+    </div>
+  }
+
+  <section aria-labelledby="medicos-agora-heading">
+    <div class="section-heading">
+      <div>
+        <h2 id="medicos-agora-heading">Médicos Agora</h2>
+        <span>Status ao vivo e taxa de ocupação dos 19 horários clínicos de hoje</span>
+      </div>
+      <a
+        class="dashboard-link"
+        routerLink="/agendamentos"
+      >
+        Ver grade completa
+        <i
+          class="pi pi-arrow-right"
+          aria-hidden="true"
+        ></i>
+      </a>
+    </div>
+
+    @if (doctorSummaries().length === 0 && !agendamentosService.isLoading()) {
+      <div class="surface-card state-box">
+        <i
+          class="pi pi-users"
+          aria-hidden="true"
+        ></i>
+        <p>Nenhum médico ativo encontrado no corpo clínico.</p>
+      </div>
+    } @else {
+      <div class="doctors-grid">
+        @for (summary of doctorSummaries(); track summary.medico.id) {
+          <app-doctor-occupancy-card [summary]="summary" />
+        }
+      </div>
+    }
+  </section>
+
+  <div class="dashboard-columns">
+    <!-- COLUNA PRINCIPAL: LINHA DO TEMPO DO DIA -->
+    <section
+      class="surface-card"
+      aria-labelledby="timeline-hoje-heading"
+    >
+      <div class="section-heading">
+        <div>
+          <h2 id="timeline-hoje-heading">Linha do Tempo de Hoje</h2>
+          <span>Ordenada por status e prioridade clínica (Protocolo de Manchester)</span>
+        </div>
+
+        <div class="timeline-controls">
+          <label
+            for="dash-medico-filter"
+            class="sr-only"
+          >
+            Filtrar linha do tempo por médico
+          </label>
+          <select
+            id="dash-medico-filter"
+            class="filter-bar__select"
+            [value]="timelineMedicoFilter()"
+            (change)="onTimelineMedicoFilterChange($event)"
+          >
+            <option value="TODOS">Todos os médicos</option>
+            @for (med of agendamentosService.medicos(); track med.id) {
+              <option [value]="med.id">{{ med.nome_completo }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (agendamentosService.isLoading() && timelineFiltrada().length === 0) {
+        <div
+          class="state-box"
+          role="status"
+          aria-live="polite"
+        >
+          <i
+            class="pi pi-spin pi-spinner"
+            aria-hidden="true"
+          ></i>
+          <p>Carregando atendimentos do dia...</p>
+        </div>
+      } @else if (timelineFiltrada().length === 0) {
+        <div class="state-box">
+          <i
+            class="pi pi-calendar"
+            aria-hidden="true"
+          ></i>
+          <p>Nenhum atendimento ativo programado para hoje com o filtro atual.</p>
+          <p-button
+            type="button"
+            label="Agendar Nova Consulta"
+            icon="pi pi-calendar-plus"
+            size="small"
+            (onClick)="openNovoAgendamento()"
+          />
+        </div>
+      } @else {
+        <div class="timeline-list">
+          @for (ag of timelineFiltrada(); track ag.id) {
+            <app-timeline-appointment-card
+              [agendamento]="ag"
+              mode="RECEPTION"
+              (checkin)="openTriagemDialog($event)"
+              (reschedule)="openAlteracaoDialog($event, 'REAGENDAR')"
+              (cancelAppointment)="openAlteracaoDialog($event, 'DESMARCAR')"
+            />
+          }
+        </div>
+      }
+    </section>
+
+    <!-- COLUNA LATERAL: ATENÇÃO IMEDIATA -->
+    <aside
+      class="attention-column"
+      aria-label="Painel de atenção imediata"
+    >
+      <section
+        class="surface-card"
+        aria-labelledby="chamadas-heading"
+      >
+        <div class="section-heading">
+          <div>
+            <h2 id="chamadas-heading">Consultórios em Atendimento</h2>
+            <span>Acompanhamento de chamadas médicas</span>
+          </div>
+        </div>
+
+        @if (emAtendimentoHoje().length === 0) {
+          <div class="attention-empty">
+            <i
+              class="pi pi-bell"
+              aria-hidden="true"
+            ></i>
+            <p>
+              Nenhuma chamada ativa no momento. Assim que um médico iniciar uma consulta, o paciente
+              aparecerá destacado aqui.
+            </p>
+          </div>
+        } @else {
+          <div class="attention-list">
+            @for (ag of emAtendimentoHoje(); track ag.id) {
+              <article class="call-card">
+                <div class="call-card__header">
+                  <span
+                    class="call-card__pulse"
+                    aria-hidden="true"
+                  ></span>
+                  <strong>{{ ag.paciente?.nome_completo ?? 'Paciente' }}</strong>
+                </div>
+                <span class="call-card__meta">
+                  {{ ag.medico?.nome_completo ?? 'Médico' }} •
+                  {{ ag.data_hora_inicio | date: 'HH:mm' }}
+                </span>
+              </article>
+            }
+          </div>
+        }
+      </section>
+
+      <section
+        class="surface-card"
+        aria-labelledby="pendencias-portal-heading"
+      >
+        <div class="section-heading">
+          <div>
+            <h2 id="pendencias-portal-heading">Solicitações do Portal</h2>
+            <span>
+              {{ agendamentosService.solicitacoesReagendamento().length }} aguardando orientação
+            </span>
+          </div>
+        </div>
+
+        @if (agendamentosService.solicitacoesReagendamento().length === 0) {
+          <div class="attention-empty">
+            <i
+              class="pi pi-check-circle"
+              aria-hidden="true"
+            ></i>
+            <p>Tudo em dia! Nenhuma solicitação pendente de reagendamento.</p>
+          </div>
+        } @else {
+          <div class="attention-list">
+            @for (ag of agendamentosService.solicitacoesReagendamento(); track ag.id) {
+              <article class="request-card">
+                <div class="request-card__top">
+                  <strong>{{ ag.paciente?.nome_completo ?? 'Paciente' }}</strong>
+                  <span>{{ ag.data_hora_inicio | date: 'dd/MM HH:mm' }}</span>
+                </div>
+                <p class="request-card__reason">
+                  {{ ag.motivo_alteracao || 'Solicitou alteração de horário.' }}
+                </p>
+                @if (ag.horario_sugerido_paciente) {
+                  <span class="request-card__suggestion">
+                    Sugestão: {{ ag.horario_sugerido_paciente | date: 'dd/MM/yyyy HH:mm' }}
+                  </span>
+                }
+                <div class="request-card__actions">
+                  <p-button
+                    type="button"
+                    label="Resolver"
+                    icon="pi pi-calendar"
+                    severity="info"
+                    [outlined]="true"
+                    size="small"
+                    (onClick)="openAlteracaoDialog(ag, 'REAGENDAR')"
+                  />
+                  <p-button
+                    type="button"
+                    label="Desmarcar"
+                    severity="danger"
+                    [text]="true"
+                    size="small"
+                    (onClick)="openAlteracaoDialog(ag, 'DESMARCAR')"
+                  />
+                </div>
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </aside>
+  </div>
+</section>
+
+<app-agendamento-form-dialog
+  [(visible)]="agendamentoDialogVisible"
+  [medicos]="agendamentosService.medicos()"
+  [pacientes]="pacientesService.pacientes()"
+  [agendamentos]="agendamentosService.agendamentos()"
+  [preselectedDateKey]="nextBusinessDateKey()"
+/>
+
+<app-paciente-form-dialog [(visible)]="pacienteDialogVisible" />
+
+<app-triagem-checkin-dialog
+  [(visible)]="triagemDialogVisible"
+  [agendamento]="selectedAgendamento()"
+/>
+
+<app-reagendar-desmarcar-dialog
+  [(visible)]="alteracaoDialogVisible"
+  [agendamento]="selectedAgendamento()"
+  [initialMode]="alteracaoInitialMode()"
+  [medicos]="agendamentosService.medicos()"
+  [agendamentos]="agendamentosService.agendamentos()"
+/>

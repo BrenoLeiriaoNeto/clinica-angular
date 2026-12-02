@@ -113,20 +113,31 @@
             <div class="dialog-form__row">
               <div class="dialog-form__field">
                 <label for="reag-data">Nova Data (Seg a Sex)</label>
-                <input
-                  pInputText
-                  id="reag-data"
-                  type="date"
-                  [min]="todayKey"
-                  [formField]="reagendarForm.data"
-                  [attr.aria-invalid]="
-                    reagendarForm.data().touched() && reagendarForm.data().invalid() ? 'true' : null
-                  "
-                  [attr.aria-describedby]="
-                    reagendarForm.data().touched() && reagendarForm.data().invalid()
-                      ? 'reag-data-err'
-                      : null
-                  "
+                <p-datepicker
+                  inputId="reag-data"
+                  dateFormat="dd/mm/yy"
+                  placeholder="dd/mm/aaaa"
+                  [minDate]="minDate"
+                  [disabledDays]="disabledWeekDays"
+                  [showIcon]="true"
+                  [readonlyInput]="true"
+                  appendTo="body"
+                  class="w-full"
+                  inputStyleClass="w-full"
+                  (onSelect)="onDateSelect($event)"
+                  (onBlur)="onDateBlur()"
+                  [pt]="{
+                    pcInputText: {
+                      root: {
+                        'aria-invalid':
+                          reagendarForm.data().touched() && reagendarForm.data().invalid(),
+                        'aria-describedby':
+                          reagendarForm.data().touched() && reagendarForm.data().invalid()
+                            ? 'reag-data-err'
+                            : null,
+                      },
+                    },
+                  }"
                 />
                 @if (reagendarForm.data().touched() && reagendarForm.data().invalid()) {
                   <span
@@ -161,7 +172,7 @@
                   >
                     Selecione um horário livre
                   </option>
-                  @for (slot of slotsDisponiveis(); track slot.key) {
+                  @for (slot of slotsDisponiveis(); track slot.horaInicio) {
                     <option
                       [value]="slot.horaInicio"
                       [disabled]="slot.state !== 'DISPONIVEL'"
