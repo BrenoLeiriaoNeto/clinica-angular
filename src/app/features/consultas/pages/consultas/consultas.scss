@@ -1,0 +1,175 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.consultas-layout {
+  display: grid;
+  grid-template-columns: 290px minmax(0, 1fr);
+  gap: $space-lg;
+  align-items: start;
+
+  @include respond-down(lg) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.queue-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+}
+
+.queue-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: $space-xs;
+  max-height: 620px;
+  overflow-y: auto;
+}
+
+.queue-item {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  color: $text-color;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    border-color: $primary-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+
+  &--active {
+    border-color: $primary-color;
+    border-left: 4px solid $primary-color;
+    background: color-mix(in srgb, var(--app-primary-color) 10%, var(--app-surface-card));
+  }
+
+  &__top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: $space-xs;
+
+    strong {
+      font-size: 0.88rem;
+      color: $text-color;
+    }
+
+    span {
+      font-size: 0.75rem;
+      color: $text-muted;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+  }
+}
+
+.consulta-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+  min-width: 0;
+}
+
+.consulta-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-xs;
+  padding: 0.3rem;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+
+  &__btn {
+    flex: 1 1 130px;
+    padding: 0.55rem $space-sm;
+    border: none;
+    border-radius: calc(#{$radius-md} - 2px);
+    background: transparent;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: $space-xs;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover {
+      color: $text-color;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &--active {
+      background: $surface-card;
+      color: $primary-color;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+  }
+}
+
+.history-list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+}
+
+.history-card {
+  padding: $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: $space-xs;
+    font-size: 0.82rem;
+
+    strong {
+      color: $text-color;
+      font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      color: $text-muted;
+    }
+  }
+
+  &__diag,
+  &__conduta {
+    margin: 0;
+    font-size: 0.88rem;
+    color: $text-color;
+    white-space: pre-line;
+  }
+}

@@ -167,16 +167,26 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_agendamentos_medico_horario_ativo
 
 -- 3.6 Consultas e Diagnósticos Clínicos
 CREATE TABLE IF NOT EXISTS public.consultas (
-                                              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  agendamento_id UUID UNIQUE NOT NULL REFERENCES public.agendamentos(id),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agendamento_id UUID NOT NULL UNIQUE REFERENCES public.agendamentos(id) ON DELETE CASCADE,
   paciente_id UUID NOT NULL REFERENCES public.perfis(id),
   medico_id UUID NOT NULL REFERENCES public.perfis(id),
-  queixa_principal TEXT NOT NULL,
-  diagnostico TEXT NOT NULL,
-  cid_10 TEXT,
-  conduta_clinica TEXT,
-  realizada_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  queixa_evolucao TEXT,
+  diagnostico TEXT,
+  cid_codigo TEXT,
+  conduta_orientacoes TEXT,
+  iniciada_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finalizada_em TIMESTAMPTZ,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS uq_consultas_agendamento_id
+  ON public.consultas (agendamento_id);
+
+  CREATE INDEX IF NOT EXISTS idx_consultas_paciente_finalizada
+  ON public.consultas (paciente_id, finalizada_em DESC);
+
 
 -- 3.7 Receituários (Com Trava de Validade e Fluxo Retroativo)
 CREATE TABLE IF NOT EXISTS public.receituarios (
@@ -605,6 +615,126 @@ BEGIN
 END;
 $$;
 
+-- 4.10 RPC atômica: inicia (ou retoma) consulta e move agendamento para EM_ATENDIMENTO
+CREATE OR REPLACE FUNCTION public.iniciar_consulta(p_agendamento_id UUID)
+RETURNS public.consultas
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_agendamento public.agendamentos;
+  v_consulta public.consultas;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem iniciar um atendimento.';
+  END IF;
+
+  SELECT * INTO v_agendamento
+  FROM public.agendamentos
+  WHERE id = p_agendamento_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Agendamento não encontrado.';
+  END IF;
+
+  IF v_agendamento.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Este agendamento pertence a outro profissional médico.';
+  END IF;
+
+  IF v_agendamento.status NOT IN ('CONFIRMADO', 'EM_ATENDIMENTO') THEN
+    RAISE EXCEPTION 'O atendimento só pode ser iniciado após o check-in do paciente pela recepção (status atual: %).', v_agendamento.status;
+  END IF;
+
+  IF v_agendamento.status = 'CONFIRMADO' THEN
+    UPDATE public.agendamentos
+    SET status = 'EM_ATENDIMENTO',
+        atualizado_por_id = v_uid,
+        atualizado_em = NOW()
+    WHERE id = p_agendamento_id;
+  END IF;
+
+  INSERT INTO public.consultas (agendamento_id, paciente_id, medico_id)
+  VALUES (v_agendamento.id, v_agendamento.paciente_id, v_agendamento.medico_id)
+  ON CONFLICT (agendamento_id) DO NOTHING;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE agendamento_id = p_agendamento_id;
+
+  RETURN v_consulta;
+END;
+$$;
+
+-- 4.11 RPC atômica: grava diagnóstico final, trava prontuário e conclui agendamento
+CREATE OR REPLACE FUNCTION public.finalizar_consulta(
+  p_consulta_id UUID,
+  p_queixa_evolucao TEXT,
+  p_diagnostico TEXT,
+  p_cid_codigo TEXT DEFAULT NULL,
+  p_conduta_orientacoes TEXT DEFAULT NULL
+)
+RETURNS public.consultas
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+  v_diagnostico TEXT := NULLIF(BTRIM(p_diagnostico), '');
+  v_cid TEXT := UPPER(NULLIF(BTRIM(p_cid_codigo), ''));
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem finalizar uma consulta.';
+  END IF;
+
+  IF v_diagnostico IS NULL OR char_length(v_diagnostico) < 5 THEN
+    RAISE EXCEPTION 'Informe o diagnóstico clínico (mínimo de 5 caracteres) antes de finalizar.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode finalizar consultas sob sua responsabilidade.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Esta consulta já foi finalizada anteriormente.';
+  END IF;
+
+  UPDATE public.consultas
+  SET queixa_evolucao = NULLIF(BTRIM(p_queixa_evolucao), ''),
+      diagnostico = v_diagnostico,
+      cid_codigo = v_cid,
+      conduta_orientacoes = NULLIF(BTRIM(p_conduta_orientacoes), ''),
+      finalizada_em = NOW(),
+      atualizado_em = NOW()
+  WHERE id = p_consulta_id
+  RETURNING * INTO v_consulta;
+
+  UPDATE public.agendamentos
+  SET status = 'CONCLUIDO',
+      atualizado_por_id = v_uid,
+      atualizado_em = NOW()
+  WHERE id = v_consulta.agendamento_id;
+
+  RETURN v_consulta;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.iniciar_consulta(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.finalizar_consulta(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
 UPDATE public.perfis
 SET data_nascimento = DATE '1994-05-18'
 WHERE id = '44444444-4444-4444-4444-444444444444'
@@ -755,6 +885,53 @@ CREATE TRIGGER trg_validar_anamnese
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_anamnese();
 
+CREATE OR REPLACE FUNCTION public.fn_validar_consulta()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  NEW.atualizado_em := NOW();
+
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos podem registrar ou editar consultas clínicas.';
+  END IF;
+
+  IF NEW.medico_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'Você só pode editar consultas vinculadas ao seu próprio perfil médico.';
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.finalizada_em IS NOT NULL THEN
+      RAISE EXCEPTION 'Consulta já finalizada não pode ser alterada.';
+    END IF;
+
+    IF NEW.agendamento_id IS DISTINCT FROM OLD.agendamento_id
+       OR NEW.paciente_id IS DISTINCT FROM OLD.paciente_id
+       OR NEW.medico_id IS DISTINCT FROM OLD.medico_id THEN
+      RAISE EXCEPTION 'Vínculos estruturais da consulta não podem ser alterados.';
+    END IF;
+
+    IF NEW.finalizada_em IS NOT NULL THEN
+      RAISE EXCEPTION 'Utilize a operação finalizar_consulta para encerrar o atendimento.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validar_consulta ON public.consultas;
+CREATE TRIGGER trg_validar_consulta
+  BEFORE INSERT OR UPDATE ON public.consultas
+  FOR EACH ROW
+  EXECUTE FUNCTION public.fn_validar_consulta();
+
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO
 -- ============================================================================
@@ -871,23 +1048,39 @@ CREATE POLICY "agendamentos_update" ON public.agendamentos
       WITH CHECK (public.current_app_role() IN ('RECEPCIONISTA', 'MEDICO') OR paciente_id = auth.uid());
 
 -- CONSULTAS
-DROP POLICY IF EXISTS "consultas_acesso" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_select" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_insert_medico" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_update_medico" ON public.consultas;
+DROP POLICY IF EXISTS consultas_select_restrito ON public.consultas;
+CREATE POLICY consultas_select_restrito ON public.consultas
+  FOR SELECT
+  USING (
+    public.current_app_role() = 'MEDICO'
+    OR (
+      public.current_app_role() = 'PACIENTE'
+      AND paciente_id = auth.uid()
+      AND finalizada_em IS NOT NULL
+    )
+  );
 
-CREATE POLICY "consultas_select" ON public.consultas
-  FOR SELECT TO authenticated
-                                   USING (public.current_app_role() IN ('MEDICO', 'RECEPCIONISTA') OR paciente_id = auth.uid());
+DROP POLICY IF EXISTS consultas_insert_medico ON public.consultas;
+CREATE POLICY consultas_insert_medico ON public.consultas
+  FOR INSERT
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+  );
 
-CREATE POLICY "consultas_insert_medico" ON public.consultas
-  FOR INSERT TO authenticated
-  WITH CHECK (public.current_app_role() = 'MEDICO');
-
-CREATE POLICY "consultas_update_medico" ON public.consultas
-  FOR UPDATE TO authenticated
-                      USING (public.current_app_role() = 'MEDICO')
-      WITH CHECK (public.current_app_role() = 'MEDICO');
+DROP POLICY IF EXISTS consultas_update_medico ON public.consultas;
+CREATE POLICY consultas_update_medico ON public.consultas
+  FOR UPDATE
+  USING (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND finalizada_em IS NULL
+  )
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND finalizada_em IS NULL
+  );
 
 -- RECEITUÁRIOS E ITENS
 DROP POLICY IF EXISTS "receituarios_acesso" ON public.receituarios;
@@ -1088,7 +1281,7 @@ INSERT INTO public.agendamentos (
   ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.consultas (
-  id, agendamento_id, paciente_id, medico_id, queixa_principal, diagnostico, cid_10, conduta_clinica, realizada_em
+  id, agendamento_id, paciente_id, medico_id, queixa_evolucao, diagnostico, cid_codigo, conduta_orientacoes, iniciada_em, finalizada_em
 ) VALUES
     (
       'dddddddd-0001-0001-0001-000000000001',
@@ -1099,7 +1292,8 @@ INSERT INTO public.consultas (
       'Hipertensão arterial essencial leve',
       'I10',
       'Iniciar terapia medicamentosa e monitoramento residencial da PA.',
-      NOW() - INTERVAL '45 days'
+      NOW() - INTERVAL '45 days',
+      NOW() - INTERVAL '45 days' + INTERVAL '25 minutes'
     ),
     (
       'dddddddd-0001-0001-0001-000000000002',
@@ -1110,7 +1304,8 @@ INSERT INTO public.consultas (
       'Faringoamigdalite bacteriana aguda',
       'J03.9',
       'Antibioticoterapia por 7 dias e sintomáticos.',
-      NOW() - INTERVAL '3 days'
+      NOW() - INTERVAL '3 days',
+      NOW() - INTERVAL '3 days' + INTERVAL '25 minutes'
     )
   ON CONFLICT (id) DO NOTHING;
 

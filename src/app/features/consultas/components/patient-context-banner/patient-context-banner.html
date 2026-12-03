@@ -1,0 +1,121 @@
+<header
+  class="surface-card context-banner"
+  aria-label="Identificação do paciente em consulta"
+>
+  <div class="context-banner__main">
+    <div class="context-banner__identity">
+      <div class="context-banner__title-row">
+        <h2 class="context-banner__name">{{ patientName() }}</h2>
+        <app-status-badge [status]="agendamento().status" />
+
+        @if (triagemMeta(); as triagem) {
+          <span
+            class="triage-pill"
+            [class.triage-pill--emergency]="triagem.nivel === 'EMERGENCIA'"
+            [class.triage-pill--very-urgent]="triagem.nivel === 'MUITO_URGENTE'"
+            [class.triage-pill--urgent]="triagem.nivel === 'URGENTE'"
+            [class.triage-pill--standard]="triagem.nivel === 'POUCO_URGENTE'"
+            [class.triage-pill--non-urgent]="triagem.nivel === 'NAO_URGENTE'"
+          >
+            {{ triagem.label }}
+          </span>
+        }
+      </div>
+
+      <div class="context-banner__meta">
+        <span>
+          <i
+            class="pi pi-clock"
+            aria-hidden="true"
+          ></i>
+          {{ agendamento().data_hora_inicio | date: 'dd/MM/yyyy • HH:mm' }} –
+          {{ agendamento().data_hora_fim | date: 'HH:mm' }}
+        </span>
+
+        @if (patientAge(); as age) {
+          <span>
+            <i
+              class="pi pi-user"
+              aria-hidden="true"
+            ></i>
+            {{ age }}
+          </span>
+        }
+
+        @if (tipoSanguineo(); as sangue) {
+          <span class="context-banner__blood">
+            <i
+              class="pi pi-heart"
+              aria-hidden="true"
+            ></i>
+            Tipo {{ sangue }}
+          </span>
+        }
+
+        @if (agendamento().paciente?.documento; as doc) {
+          <span>
+            <i
+              class="pi pi-id-card"
+              aria-hidden="true"
+            ></i>
+            {{ doc }}
+          </span>
+        }
+
+        @if (agendamento().paciente?.telefone; as phone) {
+          <span>
+            <i
+              class="pi pi-phone"
+              aria-hidden="true"
+            ></i>
+            {{ phone }}
+          </span>
+        }
+      </div>
+
+      @if (agendamento().notas_triagem || agendamento().observacoes) {
+        <p class="context-banner__triage-note">
+          <strong>Triagem / Observação:</strong>
+          {{ agendamento().notas_triagem || agendamento().observacoes }}
+        </p>
+      }
+    </div>
+
+    <div class="context-banner__actions">
+      @if (agendamento().status === 'CONFIRMADO') {
+        <p-button
+          type="button"
+          label="Iniciar Atendimento"
+          icon="pi pi-play"
+          [loading]="isStarting()"
+          (onClick)="startConsultation.emit(agendamento())"
+        />
+      } @else if (agendamento().status === 'AGENDADO') {
+        <span class="context-banner__waiting-hint">
+          <i
+            class="pi pi-info-circle"
+            aria-hidden="true"
+          ></i>
+          Aguardando check-in da recepção
+        </span>
+      }
+    </div>
+  </div>
+
+  @if (alergias(); as alergiaTexto) {
+    <div
+      class="context-banner__allergy"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-exclamation-triangle"
+        aria-hidden="true"
+      ></i>
+      <span>
+        <strong>Alergias registradas:</strong>
+        {{ alergiaTexto }}
+      </span>
+    </div>
+  }
+</header>

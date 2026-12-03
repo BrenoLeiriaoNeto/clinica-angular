@@ -12,3 +12,6 @@ export const AGENDAMENTOS_SELECT =
 
 export const ANAMNESE_SELECT =
   '*,atualizado_por:perfis!atualizado_por_id(id,nome_completo,especialidade)';
+
+export const CONSULTA_SELECT =
+  '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento)';
