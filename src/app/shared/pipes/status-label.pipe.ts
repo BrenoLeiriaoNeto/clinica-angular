@@ -21,6 +21,10 @@ const STATUS_LABELS: Record<string, string> = {
   CONCLUIDO: 'Concluído',
   FALTA_COBRADA: 'Falta Cobrada',
   REAGENDAMENTO_SOLICITADO: 'Reagendamento Solicitado',
+  VENCIDO: 'Vencido',
+  REEMISSAO_SOLICITADA: 'Reemissão Solicitada',
+  REEMITIDO: 'Reemitido',
+  RECUSADO: 'Recusado',
 };
 
 const STATUS_SEVERITIES: Record<string, TagSeverity> = {
@@ -42,6 +46,10 @@ const STATUS_SEVERITIES: Record<string, TagSeverity> = {
   CONCLUIDO: 'success',
   FALTA_COBRADA: 'danger',
   REAGENDAMENTO_SOLICITADO: 'warn',
+  VENCIDO: 'danger',
+  REEMISSAO_SOLICITADA: 'warn',
+  REEMITIDO: 'info',
+  RECUSADO: 'danger',
 };
 
 export function getStatusSeverity(status: string): TagSeverity {

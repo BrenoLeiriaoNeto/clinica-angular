@@ -60,6 +60,9 @@ export class ConsultasPage implements OnInit {
 
   protected readonly activeTab = signal<ConsultaWorkspaceTab>('DIAGNOSTICO');
   protected readonly actionError = signal<string | null>(null);
+  protected readonly visitedTabs = signal<ReadonlySet<ConsultaWorkspaceTab>>(
+    new Set(['DIAGNOSTICO']),
+  );
 
   protected readonly meusAtendimentos = computed(() => {
     const myId = this.authService.currentUser()?.id;
@@ -72,6 +75,16 @@ export class ConsultasPage implements OnInit {
       );
 
     return sortAppointmentsForTimeline(relevant);
+  });
+
+  protected readonly historicoAnterior = computed(() => {
+    const pacId = this.selectedPacienteId();
+
+    if (!pacId || this.consultasService.loadedHistoricoPacienteId() !== pacId) return [];
+
+    const currentId = this.currentConsulta()?.id;
+
+    return this.consultasService.historicoPaciente().filter((c) => c.id !== currentId);
   });
 
   protected readonly selectedAgendamentoId = linkedSignal<
@@ -141,18 +154,13 @@ export class ConsultasPage implements OnInit {
     return this.anamneseService.currentAnamnese()?.alergias ?? null;
   });
 
-  protected readonly historicoAnterior = computed(() => {
-    const currentId = this.currentConsulta()?.id;
-
-    return this.consultasService.historicoPaciente().filter((c) => c.id !== currentId);
-  });
-
   constructor() {
     effect((onCleanup) => {
       const agId = this.selectedAgendamentoId();
       const pacienteId = this.selectedPacienteId();
 
       untracked(() => {
+        this.visitedTabs.set(new Set(['DIAGNOSTICO']));
         this.actionError.set(null);
 
         if (!agId || !pacienteId) {
@@ -203,6 +211,13 @@ export class ConsultasPage implements OnInit {
 
   protected switchTab(tab: ConsultaWorkspaceTab): void {
     this.activeTab.set(tab);
+    this.visitedTabs.update((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+
+      return next;
+    });
   }
 
   protected onStartConsultation(ag: Agendamento): void {

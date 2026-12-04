@@ -210,8 +210,28 @@
             class="dialog-form__textarea"
             rows="3"
             [formField]="anamneseForm.cirurgias_previas"
+            [attr.aria-invalid]="
+              anamneseForm.cirurgias_previas().touched() &&
+              anamneseForm.cirurgias_previas().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.cirurgias_previas().touched() &&
+              anamneseForm.cirurgias_previas().invalid()
+                ? 'anam-cirurgias-err'
+                : null
+            "
             placeholder="Ex: Apendicectomia (2016), cesariana..."
           ></textarea>
+          @if (
+            anamneseForm.cirurgias_previas().touched() && anamneseForm.cirurgias_previas().invalid()
+          ) {
+            <span
+              id="anam-cirurgias-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.cirurgias_previas().errors()[0]?.message }}
+            </span>
+          }
         </div>
 
         <div class="dialog-form__field">
@@ -221,8 +241,29 @@
             class="dialog-form__textarea"
             rows="3"
             [formField]="anamneseForm.historico_familiar"
+            [attr.aria-invalid]="
+              anamneseForm.historico_familiar().touched() &&
+              anamneseForm.historico_familiar().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.historico_familiar().touched() &&
+              anamneseForm.historico_familiar().invalid()
+                ? 'anam-familiar-err'
+                : null
+            "
             placeholder="Ex: Pai hipertenso, histórico materno de cardiopatia..."
           ></textarea>
+          @if (
+            anamneseForm.historico_familiar().touched() &&
+            anamneseForm.historico_familiar().invalid()
+          ) {
+            <span
+              id="anam-familiar-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.historico_familiar().errors()[0]?.message }}
+            </span>
+          }
         </div>
       </div>
 
@@ -233,8 +274,28 @@
           class="dialog-form__textarea"
           rows="3"
           [formField]="anamneseForm.observacoes_gerais"
+          [attr.aria-invalid]="
+            anamneseForm.observacoes_gerais().touched() &&
+            anamneseForm.observacoes_gerais().invalid()
+          "
+          [attr.aria-describedby]="
+            anamneseForm.observacoes_gerais().touched() &&
+            anamneseForm.observacoes_gerais().invalid()
+              ? 'anam-obs-err'
+              : null
+          "
           placeholder="Ex: Tabagismo, etilismo, atividade física, observações relevantes..."
         ></textarea>
+        @if (
+          anamneseForm.observacoes_gerais().touched() && anamneseForm.observacoes_gerais().invalid()
+        ) {
+          <span
+            id="anam-obs-err"
+            class="dialog-form__error"
+          >
+            {{ anamneseForm.observacoes_gerais().errors()[0]?.message }}
+          </span>
+        }
       </div>
 
       <div class="dialog-form__actions">

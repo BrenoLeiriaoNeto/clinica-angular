@@ -42,7 +42,7 @@ const EMPTY_FORM: AnamneseFormModel = {
 export class AnamnesePanel {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageService = inject(MessageService);
-  private readonly anamneseService = inject(AnamneseService);
+  protected readonly anamneseService = inject(AnamneseService);
 
   readonly pacienteId = input.required<string>();
   readonly pacienteNome = input('Paciente');
@@ -81,6 +81,7 @@ export class AnamnesePanel {
   constructor() {
     effect((onCleanup) => {
       const id = this.pacienteId();
+      if (this.anamneseService.loadedPacienteId() === id) return;
 
       untracked(() => {
         this.isEditing.set(false);

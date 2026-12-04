@@ -85,6 +85,21 @@ export class DiagnosticoPanel {
     this.submitError.set(null);
     if (this.isFinalized()) return;
 
+    const hasLengthError =
+      this.diagnosticoForm.queixa_evolucao().invalid() ||
+      this.diagnosticoForm.cid_codigo().invalid() ||
+      this.diagnosticoForm.conduta_orientacoes().invalid() ||
+      this.formModel().diagnostico.length > 2500;
+
+    if (hasLengthError) {
+      this.diagnosticoForm.queixa_evolucao().markAsTouched();
+      this.diagnosticoForm.diagnostico().markAsTouched();
+      this.diagnosticoForm.cid_codigo().markAsTouched();
+      this.diagnosticoForm.conduta_orientacoes().markAsTouched();
+      this.submitError.set('Um ou mais campos excederam o limite de caracteres.');
+      return;
+    }
+
     this.consultasService
       .salvarRascunho(this.consulta().id, this.formModel())
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -110,7 +125,11 @@ export class DiagnosticoPanel {
 
     if (this.isFinalized()) return;
 
+    this.diagnosticoForm.queixa_evolucao().markAsTouched();
     this.diagnosticoForm.diagnostico().markAsTouched();
+    this.diagnosticoForm.cid_codigo().markAsTouched();
+    this.diagnosticoForm.conduta_orientacoes().markAsTouched();
+
     if (this.diagnosticoForm().invalid()) {
       this.submitError.set('Revise os campos obrigatórios antes de finalizar a consulta.');
       return;

@@ -130,9 +130,8 @@
       novalidate
     >
       <div class="dialog-form__field">
-        <label for="rx-med-nome">Medicamento (Catálogo da Clínica ou Externo) *</label>
-
         @if (selectedCatalogMed(); as med) {
+          <span class="rx-field-label">Medicamento Selecionado (Catálogo da Clínica)</span>
           <div class="selected-catalog-pill">
             <div>
               <strong>{{ med.nome }}</strong>
@@ -155,6 +154,7 @@
             />
           </div>
         } @else {
+          <label for="rx-med-nome">Medicamento (Catálogo da Clínica ou Externo) *</label>
           <input
             pInputText
             id="rx-med-nome"
@@ -314,8 +314,22 @@
           class="dialog-form__textarea rx-builder__short-textarea"
           rows="2"
           [formField]="itemForm.instrucoes"
+          [attr.aria-invalid]="itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()"
+          [attr.aria-describedby]="
+            itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()
+              ? 'rx-instrucoes-err'
+              : null
+          "
           placeholder="Ex: Tomar após as refeições, evitar álcool durante o tratamento..."
         ></textarea>
+        @if (itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()) {
+          <span
+            id="rx-instrucoes-err"
+            class="dialog-form__error"
+          >
+            {{ itemForm.instrucoes().errors()[0]?.message }}
+          </span>
+        }
       </div>
 
       <div class="rx-builder__add-row">
@@ -396,7 +410,12 @@
               (change)="onValidadeChange($event)"
             >
               @for (days of validadeOptions; track days) {
-                <option [value]="days">{{ days }} dias</option>
+                <option
+                  [value]="days"
+                  [selected]="days === validadeDias()"
+                >
+                  {{ days }} dias
+                </option>
               }
             </select>
           </div>
@@ -425,7 +444,7 @@
           severity="danger"
           [text]="true"
           [disabled]="receituariosService.isSubmitting()"
-          (onClick)="onRemoveReceituario()"
+          (onClick)="onRequestRemoveReceituario()"
         />
       }
 
@@ -439,4 +458,38 @@
       />
     </div>
   }
+  <p-dialog
+    [visible]="confirmRemoveVisible()"
+    (visibleChange)="confirmRemoveVisible.set($event)"
+    header="Remover Receituário"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: '28rem', maxWidth: '94vw' }"
+  >
+    <div class="confirm-dialog">
+      <p>
+        Deseja remover o receituário salvo de
+        <strong>{{ pacienteNome() }}</strong>
+        ? Todos os itens prescritos nesta consulta serão descartados.
+      </p>
+      <div class="confirm-dialog__actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="receituariosService.isSubmitting()"
+          (onClick)="confirmRemoveVisible.set(false)"
+        />
+        <p-button
+          type="button"
+          label="Confirmar Remoção"
+          icon="pi pi-trash"
+          severity="danger"
+          [loading]="receituariosService.isSubmitting()"
+          (onClick)="confirmRemoveReceituario()"
+        />
+      </div>
+    </div>
+  </p-dialog>
 </section>

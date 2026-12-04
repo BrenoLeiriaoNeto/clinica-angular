@@ -27,6 +27,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
+import { Dialog } from '@openng/optimus-ui/dialog';
 
 const EMPTY_ITEM_FORM: ReceituarioItemFormModel = {
   medicamento_nome: '',
@@ -37,7 +38,7 @@ const EMPTY_ITEM_FORM: ReceituarioItemFormModel = {
 };
 
 @Component({
-  imports: [DatePipe, InputText, Button, FormField, Message, StatusBadge],
+  imports: [DatePipe, InputText, Dialog, Button, FormField, Message, StatusBadge],
   selector: 'app-receituario-panel',
   styleUrl: './receituario-panel.scss',
   templateUrl: './receituario-panel.html',
@@ -61,7 +62,8 @@ export class ReceituarioPanel implements OnInit {
   protected readonly draftItems = signal<ReceituarioItemDraft[]>([]);
   protected readonly hasUnsavedChanges = signal(false);
   protected readonly submitError = signal<string | null>(null);
-  protected selectedCatalogMed = signal<Medicamento | null>(null);
+  protected readonly selectedCatalogMed = signal<Medicamento | null>(null);
+  protected readonly confirmRemoveVisible = signal(false);
 
   protected readonly itemModel = signal<ReceituarioItemFormModel>({ ...EMPTY_ITEM_FORM });
 
@@ -113,6 +115,7 @@ export class ReceituarioPanel implements OnInit {
 
   constructor() {
     effect((onCleanup) => {
+      this.confirmRemoveVisible.set(false);
       const consultaId = this.consulta().id;
 
       untracked(() => {
@@ -232,6 +235,7 @@ export class ReceituarioPanel implements OnInit {
     this.itemForm.dosagem().markAsTouched();
     this.itemForm.frequencia().markAsTouched();
     this.itemForm.duracao_dias().markAsTouched();
+    this.itemForm.instrucoes().markAsTouched();
 
     if (this.itemForm().invalid()) return;
 
@@ -298,7 +302,7 @@ export class ReceituarioPanel implements OnInit {
           this.hasUnsavedChanges.set(false);
           this.messageService.add({
             severity: 'success',
-            summary: 'Receituario salvo',
+            summary: 'Receituário salvo',
             detail: `Prescrição de ${this.pacienteNome()} atualizada com ${items.length} item(ns).`,
           });
         },
@@ -310,7 +314,12 @@ export class ReceituarioPanel implements OnInit {
       });
   }
 
-  protected onRemoveReceituario(): void {
+  protected onRequestRemoveReceituario(): void {
+    if (this.isFinalized() || !this.receituarioAtual()) return;
+    this.confirmRemoveVisible.set(true);
+  }
+
+  protected confirmRemoveReceituario(): void {
     this.submitError.set(null);
     if (this.isFinalized() || !this.receituarioAtual()) return;
 
@@ -319,16 +328,18 @@ export class ReceituarioPanel implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
+          this.confirmRemoveVisible.set(false);
           this.draftItems.set([]);
           this.observacoesGerais.set('');
           this.hasUnsavedChanges.set(false);
           this.messageService.add({
             severity: 'info',
-            summary: 'Receituario removido',
+            summary: 'Receituário removido',
             detail: 'A consulta seguirá sem prescrição de medicamentos.',
           });
         },
         error: (err: unknown) => {
+          this.confirmRemoveVisible.set(false);
           this.submitError.set(
             err instanceof Error ? err.message : 'Não foi possível remover o receituário.',
           );

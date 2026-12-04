@@ -100,6 +100,12 @@
   overflow: hidden;
 }
 
+.rx-field-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $text-color;
+}
+
 .catalog-option {
   width: 100%;
   padding: 0.5rem 0.75rem;
@@ -119,10 +125,14 @@
     border-bottom: none;
   }
 
-  &:hover,
+  &:hover {
+    background: color-mix(in srgb, var(--app-primary-color) 10%, transparent);
+  }
+
   &:focus-visible {
     background: color-mix(in srgb, var(--app-primary-color) 10%, transparent);
-    outline: none;
+    outline: 2px solid $primary-color;
+    outline-offset: -2px;
   }
 
   &__info {

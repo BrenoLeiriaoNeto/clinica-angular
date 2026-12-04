@@ -181,9 +181,6 @@ CREATE TABLE IF NOT EXISTS public.consultas (
   atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
 
-  CREATE UNIQUE INDEX IF NOT EXISTS uq_consultas_agendamento_id
-  ON public.consultas (agendamento_id);
-
   CREATE INDEX IF NOT EXISTS idx_consultas_paciente_finalizada
   ON public.consultas (paciente_id, finalizada_em DESC);
 
@@ -870,7 +867,6 @@ CREATE TRIGGER trg_agendamentos_regras
 CREATE OR REPLACE FUNCTION public.fn_validar_anamnese()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = public
 AS $$
 DECLARE
@@ -913,7 +909,6 @@ CREATE TRIGGER trg_validar_anamnese
 CREATE OR REPLACE FUNCTION public.fn_validar_consulta()
 RETURNS TRIGGER
 LANGUAGE plpgsql
-SECURITY DEFINER
 SET search_path = public
 AS $$
 BEGIN
@@ -1049,10 +1044,11 @@ BEGIN
     IF v_med_id IS NOT NULL THEN
       SELECT nome INTO v_med_nome
       FROM public.medicamentos
-      WHERE id = v_med_id;
+      WHERE id = v_med_id
+        AND ativo = TRUE;
 
       IF NOT FOUND THEN
-        RAISE EXCEPTION 'Medicamento selecionado do estoque não encontrado.';
+        RAISE EXCEPTION 'Medicamento selecionado do estoque não encontrado ou descontinuado.';
       END IF;
     END IF;
 
@@ -1296,18 +1292,27 @@ CREATE POLICY "receituarios_select" ON public.receituarios
 
 CREATE POLICY "receituarios_insert_medico" ON public.receituarios
   FOR INSERT TO authenticated
-  WITH CHECK (public.current_app_role() = 'MEDICO');
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.consultas c
+      WHERE c.id = consulta_id
+        AND c.medico_id = auth.uid()
+        AND c.finalizada_em IS NULL
+    )
+  );
 
 CREATE POLICY "receituarios_update" ON public.receituarios
   FOR UPDATE TO authenticated
-                      USING (
-                      public.current_app_role() = 'MEDICO'
-                      OR (paciente_id = auth.uid() AND status = 'VENCIDO')
-                      )
-      WITH CHECK (
-                      public.current_app_role() = 'MEDICO'
-                      OR (paciente_id = auth.uid() AND status = 'REEMISSAO_SOLICITADA')
-                      );
+  USING (
+    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
+    OR (paciente_id = auth.uid() AND status = 'VENCIDO')
+  )
+  WITH CHECK (
+    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
+    OR (paciente_id = auth.uid() AND status = 'REEMISSAO_SOLICITADA')
+  );
 
 CREATE POLICY "receituario_itens_select" ON public.receituario_itens
   FOR SELECT TO authenticated
@@ -1321,7 +1326,17 @@ CREATE POLICY "receituario_itens_select" ON public.receituario_itens
 
 CREATE POLICY "receituario_itens_insert_medico" ON public.receituario_itens
   FOR INSERT TO authenticated
-  WITH CHECK (public.current_app_role() = 'MEDICO');
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND EXISTS (
+      SELECT 1
+      FROM public.receituarios r
+      JOIN public.consultas c ON c.id = r.consulta_id
+      WHERE r.id = receituario_id
+        AND r.medico_id = auth.uid()
+        AND c.finalizada_em IS NULL
+    )
+  );
 
 -- ANAMNESES
 DROP POLICY IF EXISTS anamneses_select_restrito ON public.anamneses;

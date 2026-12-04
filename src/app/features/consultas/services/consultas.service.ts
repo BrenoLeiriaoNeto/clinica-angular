@@ -20,6 +20,7 @@ export class ConsultasService {
   private readonly _activeLoads = signal(0);
   private readonly _isSubmitting = signal(false);
   private readonly _error = signal<string | null>(null);
+  private readonly _loadedHistoricoPacienteId = signal<string | null>(null);
 
   readonly currentConsulta = this._currentConsulta.asReadonly();
   readonly loadedAgendamentoId = this._loadedAgendamentoId.asReadonly();
@@ -27,12 +28,14 @@ export class ConsultasService {
   readonly isLoading = computed(() => this._activeLoads() > 0);
   readonly isSubmitting = this._isSubmitting.asReadonly();
   readonly error = this._error.asReadonly();
+  readonly loadedHistoricoPacienteId = this._loadedHistoricoPacienteId.asReadonly();
 
   clearCurrent(): void {
     this._currentConsulta.set(null);
     this._loadedAgendamentoId.set(null);
     this._historicoPaciente.set([]);
     this._error.set(null);
+    this._loadedHistoricoPacienteId.set(null);
   }
 
   loadByAgendamentoId(agendamentoId: string): Observable<Consulta | null> {
@@ -81,7 +84,10 @@ export class ConsultasService {
           order: 'finalizada_em.desc',
         })
         .pipe(
-          tap((rows) => this._historicoPaciente.set(rows)),
+          tap((rows) => {
+            this._historicoPaciente.set(rows);
+            this._loadedHistoricoPacienteId.set(cleanId);
+          }),
           catchError((err) => {
             this._error.set('Não foi possível carregar o histórico clínico do paciente.');
             return throwError(() => err);
@@ -97,7 +103,7 @@ export class ConsultasService {
     if (!cleanId) return throwError(() => new Error('Identificador de agendamento inválido.'));
 
     return defer(() => {
-      this._isSubmitting.set(false);
+      this._isSubmitting.set(true);
       this._error.set(null);
 
       return this.api
@@ -145,7 +151,7 @@ export class ConsultasService {
             this._loadedAgendamentoId.set(updated.agendamento_id);
           }),
           catchError((err) => {
-            this._error.set('Não foi possivel salvar o rascunho da consulta.');
+            this._error.set('Não foi possível salvar o rascunho da consulta.');
             return throwError(() => err);
           }),
           finalize(() => this._isSubmitting.set(false)),
