@@ -202,6 +202,12 @@ CREATE TABLE IF NOT EXISTS public.receituarios (
   liberado_retroativamente_em TIMESTAMPTZ
   );
 
+ALTER TABLE public.receituarios
+  ADD COLUMN IF NOT EXISTS observacoes_gerais TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_receituarios_consulta_id
+  ON public.receituarios (consulta_id);
+
 -- 3.8 Itens Prescritos no Receituário
 CREATE TABLE IF NOT EXISTS public.receituario_itens (
                                                       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -212,6 +218,23 @@ CREATE TABLE IF NOT EXISTS public.receituario_itens (
   duracao_dias INTEGER NOT NULL CHECK (duracao_dias > 0),
   instrucoes TEXT
   );
+
+ALTER TABLE public.receituario_itens
+  ALTER COLUMN medicamento_id DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS medicamento_nome TEXT;
+
+UPDATE public.receituario_itens ri
+SET medicamento_nome = m.nome
+FROM public.medicamentos m
+WHERE ri.medicamento_id = m.id
+  AND ri.medicamento_nome IS NULL;
+
+UPDATE public.receituario_itens
+SET medicamento_nome = 'Medicamento prescrito'
+WHERE medicamento_nome IS NULL;
+
+ALTER TABLE public.receituario_itens
+  ALTER COLUMN medicamento_nome SET NOT NULL;
 
 -- 3.9 Anamnese (Ficha clínica viva - 1 registro atualizável por paciente)
 CREATE TABLE IF NOT EXISTS public.anamneses (
@@ -746,7 +769,7 @@ CREATE TRIGGER trg_medicamentos_auditar_saldo_inicial
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_auditar_saldo_inicial_medicamento();
 
--- 4.10 Trigger de Regras de Negócio da Agenda Médica
+-- 4.12 Trigger de Regras de Negócio da Agenda Médica
 CREATE OR REPLACE FUNCTION public.fn_validar_regras_agendamento()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -843,6 +866,7 @@ CREATE TRIGGER trg_agendamentos_regras
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_regras_agendamento();
 
+-- 4.13
 CREATE OR REPLACE FUNCTION public.fn_validar_anamnese()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -885,6 +909,7 @@ CREATE TRIGGER trg_validar_anamnese
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_anamnese();
 
+-- 4.14
 CREATE OR REPLACE FUNCTION public.fn_validar_consulta()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -931,6 +956,180 @@ CREATE TRIGGER trg_validar_consulta
   BEFORE INSERT OR UPDATE ON public.consultas
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_consulta();
+
+-- 4.15 RPC atômica: cria ou atualiza receituário e seus itens enquanto a consulta estiver aberta
+CREATE OR REPLACE FUNCTION public.salvar_receituario(
+  p_consulta_id UUID,
+  p_validade_dias INTEGER DEFAULT 30,
+  p_observacoes_gerais TEXT DEFAULT NULL,
+  p_itens JSONB DEFAULT '[]'::jsonb
+)
+RETURNS public.receituarios
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+  v_receituario public.receituarios;
+  v_item JSONB;
+  v_med_id UUID;
+  v_med_nome TEXT;
+  v_dosagem TEXT;
+  v_frequencia TEXT;
+  v_duracao INTEGER;
+  v_instrucoes TEXT;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem emitir ou editar receituários.';
+  END IF;
+
+  IF p_validade_dias IS NULL OR p_validade_dias < 1 OR p_validade_dias > 180 THEN
+    RAISE EXCEPTION 'A validade do receituário deve ficar entre 1 e 180 dias.';
+  END IF;
+
+  IF p_itens IS NULL OR jsonb_typeof(p_itens) <> 'array' OR jsonb_array_length(p_itens) = 0 THEN
+    RAISE EXCEPTION 'Adicione ao menos um medicamento antes de salvar o receituário.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode prescrever receituários nas suas próprias consultas.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Não é possível alterar o receituário após a finalização da consulta.';
+  END IF;
+
+  INSERT INTO public.receituarios (
+    consulta_id,
+    paciente_id,
+    medico_id,
+    emitido_em,
+    validade_ate,
+    status,
+    observacoes_gerais
+  ) VALUES (
+    v_consulta.id,
+    v_consulta.paciente_id,
+    v_consulta.medico_id,
+    NOW(),
+    NOW() + make_interval(days => p_validade_dias),
+    'ATIVO',
+    NULLIF(BTRIM(p_observacoes_gerais), '')
+  )
+  ON CONFLICT (consulta_id) DO UPDATE
+    SET emitido_em = NOW(),
+        validade_ate = NOW() + make_interval(days => p_validade_dias),
+        status = 'ATIVO',
+        observacoes_gerais = NULLIF(BTRIM(p_observacoes_gerais), '')
+  RETURNING * INTO v_receituario;
+
+  DELETE FROM public.receituario_itens
+  WHERE receituario_id = v_receituario.id;
+
+  FOR v_item IN SELECT * FROM jsonb_array_elements(p_itens)
+  LOOP
+    v_med_id := NULLIF(BTRIM(COALESCE(v_item->>'medicamento_id', '')), '')::UUID;
+    v_med_nome := NULLIF(BTRIM(COALESCE(v_item->>'medicamento_nome', '')), '');
+    v_dosagem := NULLIF(BTRIM(COALESCE(v_item->>'dosagem', '')), '');
+    v_frequencia := NULLIF(BTRIM(COALESCE(v_item->>'frequencia', '')), '');
+    v_duracao := NULLIF(BTRIM(COALESCE(v_item->>'duracao_dias', '')), '')::INTEGER;
+    v_instrucoes := NULLIF(BTRIM(COALESCE(v_item->>'instrucoes', '')), '');
+
+    IF v_med_id IS NOT NULL THEN
+      SELECT nome INTO v_med_nome
+      FROM public.medicamentos
+      WHERE id = v_med_id;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Medicamento selecionado do estoque não encontrado.';
+      END IF;
+    END IF;
+
+    IF v_med_nome IS NULL OR char_length(v_med_nome) < 2 THEN
+      RAISE EXCEPTION 'Informe o nome do medicamento em todos os itens da prescrição.';
+    END IF;
+
+    IF v_dosagem IS NULL OR v_frequencia IS NULL THEN
+      RAISE EXCEPTION 'Informe dosagem e frequência para o medicamento %.', v_med_nome;
+    END IF;
+
+    IF v_duracao IS NULL OR v_duracao <= 0 OR v_duracao > 365 THEN
+      RAISE EXCEPTION 'A duração do tratamento deve estar entre 1 e 365 dias.';
+    END IF;
+
+    INSERT INTO public.receituario_itens (
+      receituario_id,
+      medicamento_id,
+      medicamento_nome,
+      dosagem,
+      frequencia,
+      duracao_dias,
+      instrucoes
+    ) VALUES (
+      v_receituario.id,
+      v_med_id,
+      v_med_nome,
+      v_dosagem,
+      v_frequencia,
+      v_duracao,
+      v_instrucoes
+    );
+  END LOOP;
+
+  RETURN v_receituario;
+END;
+$$;
+
+-- 4.16 RPC atômica: remove receituário opcional enquanto a consulta ainda estiver em aberto
+CREATE OR REPLACE FUNCTION public.remover_receituario(p_consulta_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem remover receituários.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode alterar receituários das suas próprias consultas.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Não é possível remover o receituário de uma consulta já finalizada.';
+  END IF;
+
+  DELETE FROM public.receituarios
+  WHERE consulta_id = p_consulta_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.salvar_receituario(UUID, INTEGER, TEXT, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.remover_receituario(UUID) TO authenticated;
 
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO
@@ -1334,14 +1533,15 @@ INSERT INTO public.receituarios (
     )
   ON CONFLICT (id) DO NOTHING;
 
--- Seed Anamnese
+-- Seed de itens do receituario
 INSERT INTO public.receituario_itens (
-  id, receituario_id, medicamento_id, dosagem, frequencia, duracao_dias, instrucoes
+  id, receituario_id, medicamento_id, medicamento_nome, dosagem, frequencia, duracao_dias, instrucoes
 ) VALUES
     (
       'ffffffff-0001-0001-0001-000000000001',
       'eeeeeeee-0001-0001-0001-000000000001',
       'aaaaaaaa-0001-0001-0001-000000000003',
+      'Losartana Potássica 50mg',
       '1 comprimido (50mg)',
       'A cada 24 horas',
       30,
@@ -1351,6 +1551,7 @@ INSERT INTO public.receituario_itens (
       'ffffffff-0001-0001-0001-000000000002',
       'eeeeeeee-0001-0001-0001-000000000002',
       'aaaaaaaa-0001-0001-0001-000000000001',
+      'Amoxicilina 500mg',
       '1 cápsula (500mg)',
       'A cada 8 horas',
       7,
@@ -1360,6 +1561,7 @@ INSERT INTO public.receituario_itens (
       'ffffffff-0001-0001-0001-000000000003',
       'eeeeeeee-0001-0001-0001-000000000002',
       'aaaaaaaa-0001-0001-0001-000000000002',
+      'Dipirona Monoidratada 1g',
       '1 comprimido (1g)',
       'A cada 6 horas se febre ou dor',
       3,
@@ -1367,6 +1569,7 @@ INSERT INTO public.receituario_itens (
     )
   ON CONFLICT (id) DO NOTHING;
 
+-- Seed de anamnese
 INSERT INTO public.anamneses (
   paciente_id,
   tipo_sanguineo,

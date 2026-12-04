@@ -15,7 +15,6 @@ import { MessageService } from '@openng/optimus-ui/api';
 import { AgendamentosService } from '../../../agendamentos/services/agendamentos.service';
 import { ConsultasService } from '../../services/consultas.service';
 import { AnamneseService } from '../../services/anamnese.service';
-import { Subscription } from 'rxjs';
 import { sortAppointmentsForTimeline } from '../../../dashboard/utils/dashboard-utils';
 import { Agendamento } from '../../../agendamentos/models/agendamento.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -28,6 +27,7 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { RouterLink } from '@angular/router';
+import { ReceituarioPanel } from '../../components/receituario-panel/receituario-panel';
 
 export type ConsultaWorkspaceTab = 'DIAGNOSTICO' | 'ANAMNESE' | 'RECEITUARIO' | 'HISTORICO';
 
@@ -42,6 +42,7 @@ export type ConsultaWorkspaceTab = 'DIAGNOSTICO' | 'ANAMNESE' | 'RECEITUARIO' | 
     StatusBadge,
     Message,
     PageHeader,
+    ReceituarioPanel,
   ],
   selector: 'app-consultas-page',
   styleUrl: './consultas.scss',
@@ -54,10 +55,6 @@ export class ConsultasPage implements OnInit {
   protected readonly agendamentosService = inject(AgendamentosService);
   protected readonly consultasService = inject(ConsultasService);
   protected readonly anamneseService = inject(AnamneseService);
-
-  private consultaSub: Subscription | null = null;
-  private historicoSub: Subscription | null = null;
-  private anamneseSub: Subscription | null = null;
 
   readonly agendamentoId = input<string | undefined>(undefined);
 
@@ -151,21 +148,12 @@ export class ConsultasPage implements OnInit {
   });
 
   constructor() {
-    this.destroyRef.onDestroy(() => {
-      this.anamneseSub?.unsubscribe();
-      this.consultaSub?.unsubscribe();
-      this.historicoSub?.unsubscribe();
-    });
-
-    effect(() => {
+    effect((onCleanup) => {
       const agId = this.selectedAgendamentoId();
       const pacienteId = this.selectedPacienteId();
 
       untracked(() => {
         this.actionError.set(null);
-        this.anamneseSub?.unsubscribe();
-        this.consultaSub?.unsubscribe();
-        this.historicoSub?.unsubscribe();
 
         if (!agId || !pacienteId) {
           this.consultasService.clearCurrent();
@@ -173,19 +161,26 @@ export class ConsultasPage implements OnInit {
           return;
         }
 
-        if (this.anamneseService.loadedPacienteId() !== pacienteId) {
-          this.anamneseSub = this.anamneseService
-            .loadByPacienteId(pacienteId)
-            .subscribe({ error: () => undefined });
-        }
+        const anamneseSub =
+          this.anamneseService.loadedPacienteId() !== pacienteId
+            ? this.anamneseService
+                .loadByPacienteId(pacienteId)
+                .subscribe({ error: () => undefined })
+            : null;
 
-        this.consultaSub = this.consultasService
+        const consultaSub = this.consultasService
           .loadByAgendamentoId(agId)
           .subscribe({ error: () => undefined });
 
-        this.historicoSub = this.consultasService
+        const historicoSub = this.consultasService
           .loadHistoricoPaciente(pacienteId)
           .subscribe({ error: () => undefined });
+
+        onCleanup(() => {
+          anamneseSub?.unsubscribe();
+          consultaSub.unsubscribe();
+          historicoSub.unsubscribe();
+        });
       });
     });
   }

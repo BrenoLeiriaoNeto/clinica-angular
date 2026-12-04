@@ -18,7 +18,6 @@ import {
 import { DatePipe } from '@angular/common';
 import { MessageService } from '@openng/optimus-ui/api';
 import { AnamneseService } from '../../services/anamnese.service';
-import { Subscription } from 'rxjs';
 import { form, maxLength, FormField } from '@angular/forms/signals';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Button } from '@openng/optimus-ui/button';
@@ -44,8 +43,6 @@ export class AnamnesePanel {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageService = inject(MessageService);
   private readonly anamneseService = inject(AnamneseService);
-
-  private loadSub: Subscription | null = null;
 
   readonly pacienteId = input.required<string>();
   readonly pacienteNome = input('Paciente');
@@ -82,24 +79,21 @@ export class AnamnesePanel {
   protected readonly hasAnyFieldFilled = computed(() => hasAnamneseContent(this.formModel()));
 
   constructor() {
-    this.destroyRef.onDestroy(() => this.loadSub?.unsubscribe());
-
-    effect(() => {
+    effect((onCleanup) => {
       const id = this.pacienteId();
 
       untracked(() => {
         this.isEditing.set(false);
         this.submitError.set(null);
-        this.loadSub?.unsubscribe();
 
         if (!id) {
           this.anamneseService.clear();
           return;
         }
 
-        this.loadSub = this.anamneseService
-          .loadByPacienteId(id)
-          .subscribe({ error: () => undefined });
+        const sub = this.anamneseService.loadByPacienteId(id).subscribe({ error: () => undefined });
+
+        onCleanup(() => sub.unsubscribe());
       });
     });
   }

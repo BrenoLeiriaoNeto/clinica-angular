@@ -15,3 +15,6 @@ export const ANAMNESE_SELECT =
 
 export const CONSULTA_SELECT =
   '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento)';
+
+export const RECEITUARIO_SELECT =
+  '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento),itens:receituario_itens(id,receituario_id,medicamento_id,medicamento_nome,dosagem,frequencia,duracao_dias,instrucoes,medicamento:medicamentos(id,codigo_sku,nome,principio_ativo,unidade_medida,quantidade_atual,status,ativo))';

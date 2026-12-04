@@ -264,16 +264,25 @@
                 role="tabpanel"
                 aria-labelledby="tab-receituario"
               >
-                <section class="surface-card state-box">
-                  <i
-                    class="pi pi-file"
-                    aria-hidden="true"
-                  ></i>
-                  <p>
-                    O módulo de prescrição híbrida (catálogo do estoque + medicamento externo) será
-                    integrado nesta aba na Parte 3.
-                  </p>
-                </section>
+                @if (currentConsulta(); as consulta) {
+                  <app-receituario-panel
+                    [consulta]="consulta"
+                    [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                    [alergias]="bannerAlergias()"
+                  />
+                } @else {
+                  <section class="surface-card state-box">
+                    <i
+                      class="pi pi-file"
+                      aria-hidden="true"
+                    ></i>
+                    <p>
+                      Inicie o atendimento na aba
+                      <strong>Diagnóstico</strong>
+                      para liberar a emissão de receituário para esta consulta.
+                    </p>
+                  </section>
+                }
               </div>
             }
 

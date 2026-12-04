@@ -1,0 +1,272 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.receituario-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+
+  &__header-badges {
+    display: flex;
+    align-items: center;
+    gap: $space-xs;
+    flex-wrap: wrap;
+  }
+}
+
+.unsaved-pill {
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--app-status-warn);
+  background: color-mix(in srgb, var(--app-status-warn) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--app-status-warn) 45%, transparent);
+}
+
+.allergy-reminder {
+  display: flex;
+  align-items: center;
+  gap: $space-xs;
+  padding: 0.5rem 0.75rem;
+  border-radius: $radius-md;
+  font-size: 0.85rem;
+  color: $text-color;
+  background: color-mix(in srgb, #{$triage-emergency} 10%, transparent);
+  border: 1px solid color-mix(in srgb, #{$triage-emergency} 45%, transparent);
+
+  i,
+  strong {
+    color: var(--app-triage-emergency-text);
+  }
+}
+
+.rx-builder {
+  padding: $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+
+  &__posology-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 140px;
+    gap: $space-sm;
+
+    @include respond-down(md) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__short-textarea {
+    min-height: 3.25rem;
+  }
+
+  &__add-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+}
+
+.selected-catalog-pill {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-sm;
+  padding: 0.55rem 0.75rem;
+  border-radius: $radius-md;
+  background: color-mix(in srgb, var(--app-primary-color) 10%, var(--app-surface-card));
+  border: 1px solid color-mix(in srgb, var(--app-primary-color) 40%, transparent);
+
+  strong {
+    display: block;
+    font-size: 0.9rem;
+    color: $text-color;
+  }
+
+  span {
+    display: block;
+    font-size: 0.78rem;
+    color: $text-muted;
+  }
+}
+
+.catalog-suggestions {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: $surface-card;
+  overflow: hidden;
+}
+
+.catalog-option {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-bottom: 1px solid $surface-border;
+  background: transparent;
+  color: $text-color;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-sm;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  &:hover,
+  &:focus-visible {
+    background: color-mix(in srgb, var(--app-primary-color) 10%, transparent);
+    outline: none;
+  }
+
+  &__info {
+    strong {
+      display: block;
+      font-size: 0.86rem;
+    }
+
+    span {
+      display: block;
+      font-size: 0.76rem;
+      color: $text-muted;
+    }
+  }
+}
+
+.stock-indicator {
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--ok {
+    color: var(--app-status-success);
+  }
+
+  &--low {
+    color: var(--app-status-warn);
+  }
+
+  &--empty {
+    color: var(--app-triage-emergency-text);
+  }
+}
+
+.rx-section {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+
+  &__header h3 {
+    margin: 0;
+    font-size: 0.98rem;
+    color: $text-color;
+  }
+}
+
+.rx-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-md;
+  font-size: 0.85rem;
+  color: $text-muted;
+}
+
+.rx-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+}
+
+.rx-item {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-xs;
+  }
+
+  &__title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: $space-xs;
+
+    strong {
+      font-size: 0.94rem;
+      color: $text-color;
+    }
+  }
+
+  &__posology {
+    margin: 0;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: $text-color;
+  }
+
+  &__notes {
+    margin: 0;
+    font-size: 0.82rem;
+    color: $text-muted;
+    white-space: pre-line;
+  }
+}
+
+.origin-pill {
+  padding: 0.1rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+
+  &--stock {
+    color: $primary-color;
+    background: color-mix(in srgb, var(--app-primary-color) 12%, transparent);
+  }
+
+  &--external {
+    color: $text-muted;
+    background: var(--app-surface-card);
+    border: 1px solid $surface-border;
+  }
+}
+
+.rx-footer-fields {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: $space-md;
+  padding-top: $space-sm;
+
+  @include respond-down(sm) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rx-general-notes {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  font-size: 0.86rem;
+
+  p {
+    margin: 0.25rem 0 0;
+    white-space: pre-line;
+  }
+}
