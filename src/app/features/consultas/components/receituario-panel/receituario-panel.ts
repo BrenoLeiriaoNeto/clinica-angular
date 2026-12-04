@@ -115,7 +115,6 @@ export class ReceituarioPanel implements OnInit {
 
   constructor() {
     effect((onCleanup) => {
-      this.confirmRemoveVisible.set(false);
       const consultaId = this.consulta().id;
 
       untracked(() => {
@@ -123,6 +122,7 @@ export class ReceituarioPanel implements OnInit {
         this.lastHydrateSignature = null;
         this.selectedCatalogMed.set(null);
         this.itemForm().reset({ ...EMPTY_ITEM_FORM });
+        this.confirmRemoveVisible.set(false);
 
         const sub = this.receituariosService
           .loadByConsultaId(consultaId)

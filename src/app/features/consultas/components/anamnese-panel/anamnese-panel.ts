@@ -81,7 +81,6 @@ export class AnamnesePanel {
   constructor() {
     effect((onCleanup) => {
       const id = this.pacienteId();
-      if (this.anamneseService.loadedPacienteId() === id) return;
 
       untracked(() => {
         this.isEditing.set(false);
@@ -91,6 +90,8 @@ export class AnamnesePanel {
           this.anamneseService.clear();
           return;
         }
+
+        if (this.anamneseService.loadedPacienteId() === id) return;
 
         const sub = this.anamneseService.loadByPacienteId(id).subscribe({ error: () => undefined });
 

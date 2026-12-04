@@ -1245,7 +1245,7 @@ CREATE POLICY "agendamentos_update" ON public.agendamentos
 -- CONSULTAS
 DROP POLICY IF EXISTS consultas_select_restrito ON public.consultas;
 CREATE POLICY consultas_select_restrito ON public.consultas
-  FOR SELECT
+  FOR SELECT TO authenticated
   USING (
     public.current_app_role() = 'MEDICO'
     OR (
@@ -1257,7 +1257,7 @@ CREATE POLICY consultas_select_restrito ON public.consultas
 
 DROP POLICY IF EXISTS consultas_insert_medico ON public.consultas;
 CREATE POLICY consultas_insert_medico ON public.consultas
-  FOR INSERT
+  FOR INSERT TO authenticated
   WITH CHECK (
     public.current_app_role() = 'MEDICO'
     AND medico_id = auth.uid()
@@ -1265,7 +1265,7 @@ CREATE POLICY consultas_insert_medico ON public.consultas
 
 DROP POLICY IF EXISTS consultas_update_medico ON public.consultas;
 CREATE POLICY consultas_update_medico ON public.consultas
-  FOR UPDATE
+  FOR UPDATE TO authenticated
   USING (
     public.current_app_role() = 'MEDICO'
     AND medico_id = auth.uid()
@@ -1341,7 +1341,7 @@ CREATE POLICY "receituario_itens_insert_medico" ON public.receituario_itens
 -- ANAMNESES
 DROP POLICY IF EXISTS anamneses_select_restrito ON public.anamneses;
 CREATE POLICY anamneses_select_restrito ON public.anamneses
-  FOR SELECT
+  FOR SELECT TO authenticated
   USING (
     public.current_app_role() = 'MEDICO'
     OR (public.current_app_role() = 'PACIENTE' AND paciente_id = auth.uid())
@@ -1349,12 +1349,12 @@ CREATE POLICY anamneses_select_restrito ON public.anamneses
 
 DROP POLICY IF EXISTS anamneses_insert_medico ON public.anamneses;
 CREATE POLICY anamneses_insert_medico ON public.anamneses
-  FOR INSERT
+  FOR INSERT TO authenticated
   WITH CHECK (public.current_app_role() = 'MEDICO');
 
 DROP POLICY IF EXISTS anamneses_update_medico ON public.anamneses;
 CREATE POLICY anamneses_update_medico ON public.anamneses
-  FOR UPDATE
+  FOR UPDATE TO authenticated
   USING (public.current_app_role() = 'MEDICO')
   WITH CHECK (public.current_app_role() = 'MEDICO');
 
