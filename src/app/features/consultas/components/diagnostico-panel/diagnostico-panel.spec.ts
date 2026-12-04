@@ -107,4 +107,92 @@ describe('DiagnosticoPanel', () => {
     expect(el.textContent).toContain('Hipertensão controlada');
     expect(el.querySelector('form')).toBeNull();
   });
+
+  it('valida campos obrigatórios na finalização, bloqueia rascunho acima do limite e permite cancelar diálogo', () => {
+    fixture.componentRef.setInput('consulta', openConsulta);
+    fixture.componentRef.setInput('pacienteNome', 'Lucas Mendes');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const formEl = el.querySelector<HTMLFormElement>('form')!;
+    const diagField = el.querySelector<HTMLTextAreaElement>('#cons-diagnostico')!;
+    const cidField = el.querySelector<HTMLInputElement>('#cons-cid')!;
+
+    // 1) Tenta finalizar sem diagnóstico
+    formEl.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Revise os campos obrigatórios antes de finalizar a consulta.',
+    );
+    expect(diagField.getAttribute('aria-invalid')).toBe('true');
+
+    // 2) Tenta salvar rascunho com CID acima de 15 caracteres
+    cidField.value = 'CID-MUITO-LONGO-12345';
+    cidField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const draftBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Salvar Rascunho'),
+    );
+    draftBtn!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Um ou mais campos excederam o limite de caracteres.',
+    );
+    expect(cidField.getAttribute('aria-invalid')).toBe('true');
+
+    // 3) Corrige CID e diagnóstico, abre modal e clica em Revisar
+    cidField.value = 'G43.0';
+    cidField.dispatchEvent(new Event('input'));
+    diagField.value = 'Enxaqueca sem aura confirmada';
+    diagField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    formEl.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const reviewBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Revisar'),
+    );
+    expect(reviewBtn).toBeTruthy();
+    reviewBtn!.click();
+    fixture.detectChanges();
+
+    // Nenhuma requisição HTTP foi disparada
+    httpMock.expectNone((r) => r.url === `${rpcUrl}/finalizar_consulta`);
+  });
+
+  it('exibe alerta de erro quando falha ao salvar rascunho ou finalizar consulta', () => {
+    fixture.componentRef.setInput('consulta', openConsulta);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const diagField = el.querySelector<HTMLTextAreaElement>('#cons-diagnostico')!;
+    diagField.value = 'Faringite viral aguda';
+    diagField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const draftBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Salvar Rascunho'),
+    );
+    draftBtn!.click();
+    httpMock
+      .expectOne((r) => r.url === consultasUrl && r.method === 'PATCH')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeTruthy();
+
+    el.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+
+    const confirmBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Confirmar e Finalizar'),
+    );
+    confirmBtn!.click();
+    httpMock
+      .expectOne((r) => r.url === `${rpcUrl}/finalizar_consulta` && r.method === 'POST')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(el.querySelector('[role="alert"]')).toBeTruthy();
+  });
 });

@@ -2,7 +2,12 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
-import { Anamnese, AnamneseFormModel } from '../models/anamnese.model';
+import {
+  Anamnese,
+  AnamneseFormModel,
+  hasAnamneseContent,
+  isTipoSanguineo,
+} from '../models/anamnese.model';
 import { AnamneseService } from './anamnese.service';
 
 describe('AnamneseService', () => {
@@ -152,5 +157,49 @@ describe('AnamneseService', () => {
     req.flush([{ ...mockAnamnese, alergias: 'Penicilina' }]);
 
     expect(service.currentAlergias()).toBe('Penicilina');
+  });
+
+  it('valida helpers do modelo, rejeita pacienteId vazio ou tipo sanguíneo inválido sem HTTP', () => {
+    expect(isTipoSanguineo('AB-')).toBe(true);
+    expect(isTipoSanguineo('X+')).toBe(false);
+    expect(hasAnamneseContent(emptyForm)).toBe(false);
+    expect(hasAnamneseContent({ ...emptyForm, observacoes_gerais: '  Atleta  ' })).toBe(true);
+
+    let loadErr = '';
+    service.loadByPacienteId('   ').subscribe({ error: (err: Error) => (loadErr = err.message) });
+    expect(loadErr).toContain('Identificador de paciente inválido');
+
+    let saveIdErr = '';
+    service
+      .saveAnamnese('  ', { ...emptyForm, alergias: 'Látex' }, null)
+      .subscribe({ error: (err: Error) => (saveIdErr = err.message) });
+    expect(saveIdErr).toContain('Identificador de paciente inválido');
+
+    let tipoErr = '';
+    service
+      .saveAnamnese('pac-1', { ...emptyForm, tipo_sanguineo: 'INVALIDO' }, null)
+      .subscribe({ error: (err: Error) => (tipoErr = err.message) });
+    expect(tipoErr).toContain('Tipo sanguíneo inválido');
+  });
+
+  it('trata erro HTTP ao salvar anamnese e limpa estado completo via clear()', () => {
+    let failed = false;
+    service
+      .saveAnamnese('pac-1', { ...emptyForm, alergias: 'Penicilina' }, 'anam-1')
+      .subscribe({ error: () => (failed = true) });
+
+    expect(service.isSubmitting()).toBe(true);
+
+    const req = httpMock.expectOne((r) => r.url === baseUrl && r.method === 'PATCH');
+    req.flush({ message: 'Erro RLS' }, { status: 403, statusText: 'Forbidden' });
+
+    expect(failed).toBe(true);
+    expect(service.isSubmitting()).toBe(false);
+    expect(service.error()).toContain('Não foi possível atualizar a anamnese');
+
+    service.clear();
+    expect(service.currentAnamnese()).toBeNull();
+    expect(service.loadedPacienteId()).toBeNull();
+    expect(service.error()).toBeNull();
   });
 });

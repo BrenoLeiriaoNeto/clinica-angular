@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
-import { Receituario } from '../models/receituario.model';
+import { inferValidadeDias, Receituario } from '../models/receituario.model';
 import { ReceituariosService } from '../services/receituarios.service';
 
 describe('ReceituariosService', () => {
@@ -139,5 +139,101 @@ describe('ReceituariosService', () => {
     req.flush(null);
 
     expect(service.currentReceituario()).toBeNull();
+  });
+
+  it('infere validade em dias para opções válidas e aplica fallback 30 para datas inválidas/fora do padrão', () => {
+    expect(inferValidadeDias('2026-12-01T10:00:00Z', '2026-12-11T10:00:00Z')).toBe(10);
+    expect(inferValidadeDias('2026-12-01T10:00:00Z', '2026-12-31T10:00:00Z')).toBe(30);
+    expect(inferValidadeDias('2026-12-01T10:00:00Z', '2027-01-30T10:00:00Z')).toBe(60);
+    expect(inferValidadeDias('2026-12-01T10:00:00Z', '2027-03-01T10:00:00Z')).toBe(90);
+    expect(inferValidadeDias('2026-12-01T10:00:00Z', '2026-12-16T10:00:00Z')).toBe(30);
+    expect(inferValidadeDias('invalida', '2026-12-31T10:00:00Z')).toBe(30);
+    expect(inferValidadeDias('2026-12-31T10:00:00Z', '2026-12-01T10:00:00Z')).toBe(30);
+  });
+
+  it('valida IDs e faixa de validade sem disparar HTTP e trata erros HTTP nos métodos do serviço', () => {
+    const validationErrors: string[] = [];
+    const validItem = {
+      medicamento_id: null,
+      medicamento_nome: 'Dipirona 500mg',
+      dosagem: '1 comprimido',
+      frequencia: '6/6h',
+      duracao_dias: 5,
+      instrucoes: null,
+    };
+
+    service.loadByConsultaId(' ').subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+    service
+      .removerReceituario('')
+      .subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+    service
+      .salvarReceituario({
+        consulta_id: ' ',
+        validade_dias: 30,
+        observacoes_gerais: null,
+        itens: [validItem],
+      })
+      .subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+    service
+      .salvarReceituario({
+        consulta_id: 'cons-1',
+        validade_dias: 0,
+        observacoes_gerais: null,
+        itens: [validItem],
+      })
+      .subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+    service
+      .salvarReceituario({
+        consulta_id: 'cons-1',
+        validade_dias: 181,
+        observacoes_gerais: null,
+        itens: [validItem],
+      })
+      .subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+    service
+      .salvarReceituario({
+        consulta_id: 'cons-1',
+        validade_dias: 15.5,
+        observacoes_gerais: null,
+        itens: [validItem],
+      })
+      .subscribe({ error: (e: Error) => validationErrors.push(e.message) });
+
+    expect(validationErrors.length).toBe(6);
+
+    service.loadByConsultaId('cons-1').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne((r) => r.url === restUrl && r.method === 'GET')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(service.error()).toContain('Não foi possível carregar o receituário');
+
+    service
+      .salvarReceituario({
+        consulta_id: 'cons-1',
+        validade_dias: 30,
+        observacoes_gerais: null,
+        itens: [validItem],
+      })
+      .subscribe({ error: () => undefined });
+    httpMock
+      .expectOne((r) => r.url === `${rpcUrl}/salvar_receituario` && r.method === 'POST')
+      .flush(mockReceituario);
+    httpMock
+      .expectOne((r) => r.url === restUrl && r.method === 'GET')
+      .flush([]);
+    expect(service.error()).toContain('Não foi possível salvar o receituário');
+    expect(service.isSubmitting()).toBe(false);
+
+    service.removerReceituario('cons-1').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne((r) => r.url === `${rpcUrl}/remover_receituario` && r.method === 'POST')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(service.error()).toContain('Não foi possível remover o receituário');
+    expect(service.isSubmitting()).toBe(false);
+
+    service.clear();
+    expect(service.currentReceituario()).toBeNull();
+    expect(service.loadedConsultaId()).toBeNull();
+    expect(service.error()).toBeNull();
   });
 });
