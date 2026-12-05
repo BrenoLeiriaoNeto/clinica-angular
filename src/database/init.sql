@@ -167,16 +167,23 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_agendamentos_medico_horario_ativo
 
 -- 3.6 Consultas e Diagnósticos Clínicos
 CREATE TABLE IF NOT EXISTS public.consultas (
-                                              id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  agendamento_id UUID UNIQUE NOT NULL REFERENCES public.agendamentos(id),
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  agendamento_id UUID NOT NULL UNIQUE REFERENCES public.agendamentos(id) ON DELETE CASCADE,
   paciente_id UUID NOT NULL REFERENCES public.perfis(id),
   medico_id UUID NOT NULL REFERENCES public.perfis(id),
-  queixa_principal TEXT NOT NULL,
-  diagnostico TEXT NOT NULL,
-  cid_10 TEXT,
-  conduta_clinica TEXT,
-  realizada_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  queixa_evolucao TEXT,
+  diagnostico TEXT,
+  cid_codigo TEXT,
+  conduta_orientacoes TEXT,
+  iniciada_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finalizada_em TIMESTAMPTZ,
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+
+  CREATE INDEX IF NOT EXISTS idx_consultas_paciente_finalizada
+  ON public.consultas (paciente_id, finalizada_em DESC);
+
 
 -- 3.7 Receituários (Com Trava de Validade e Fluxo Retroativo)
 CREATE TABLE IF NOT EXISTS public.receituarios (
@@ -192,6 +199,12 @@ CREATE TABLE IF NOT EXISTS public.receituarios (
   liberado_retroativamente_em TIMESTAMPTZ
   );
 
+ALTER TABLE public.receituarios
+  ADD COLUMN IF NOT EXISTS observacoes_gerais TEXT;
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_receituarios_consulta_id
+  ON public.receituarios (consulta_id);
+
 -- 3.8 Itens Prescritos no Receituário
 CREATE TABLE IF NOT EXISTS public.receituario_itens (
                                                       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -202,6 +215,42 @@ CREATE TABLE IF NOT EXISTS public.receituario_itens (
   duracao_dias INTEGER NOT NULL CHECK (duracao_dias > 0),
   instrucoes TEXT
   );
+
+ALTER TABLE public.receituario_itens
+  ALTER COLUMN medicamento_id DROP NOT NULL,
+  ADD COLUMN IF NOT EXISTS medicamento_nome TEXT;
+
+UPDATE public.receituario_itens ri
+SET medicamento_nome = m.nome
+FROM public.medicamentos m
+WHERE ri.medicamento_id = m.id
+  AND ri.medicamento_nome IS NULL;
+
+UPDATE public.receituario_itens
+SET medicamento_nome = 'Medicamento prescrito'
+WHERE medicamento_nome IS NULL;
+
+ALTER TABLE public.receituario_itens
+  ALTER COLUMN medicamento_nome SET NOT NULL;
+
+-- 3.9 Anamnese (Ficha clínica viva - 1 registro atualizável por paciente)
+CREATE TABLE IF NOT EXISTS public.anamneses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  paciente_id UUID NOT NULL UNIQUE REFERENCES public.perfis(id) ON DELETE CASCADE,
+  tipo_sanguineo TEXT CHECK (
+    tipo_sanguineo IS NULL
+    OR tipo_sanguineo IN ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')
+  ),
+  alergias TEXT,
+  condicoes_cronicas TEXT,
+  medicacoes_uso_continuo TEXT,
+  cirurgias_previas TEXT,
+  historico_familiar TEXT,
+  observacoes_gerais TEXT,
+  atualizado_por_id UUID REFERENCES public.perfis(id),
+  criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 -- ============================================================================
 -- 4. TRIGGERS DE INTEGRIDADE E FUNÇÕES ATÔMICAS DE ESTOQUE
@@ -586,6 +635,126 @@ BEGIN
 END;
 $$;
 
+-- 4.10 RPC atômica: inicia (ou retoma) consulta e move agendamento para EM_ATENDIMENTO
+CREATE OR REPLACE FUNCTION public.iniciar_consulta(p_agendamento_id UUID)
+RETURNS public.consultas
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_agendamento public.agendamentos;
+  v_consulta public.consultas;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem iniciar um atendimento.';
+  END IF;
+
+  SELECT * INTO v_agendamento
+  FROM public.agendamentos
+  WHERE id = p_agendamento_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Agendamento não encontrado.';
+  END IF;
+
+  IF v_agendamento.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Este agendamento pertence a outro profissional médico.';
+  END IF;
+
+  IF v_agendamento.status NOT IN ('CONFIRMADO', 'EM_ATENDIMENTO') THEN
+    RAISE EXCEPTION 'O atendimento só pode ser iniciado após o check-in do paciente pela recepção (status atual: %).', v_agendamento.status;
+  END IF;
+
+  IF v_agendamento.status = 'CONFIRMADO' THEN
+    UPDATE public.agendamentos
+    SET status = 'EM_ATENDIMENTO',
+        atualizado_por_id = v_uid,
+        atualizado_em = NOW()
+    WHERE id = p_agendamento_id;
+  END IF;
+
+  INSERT INTO public.consultas (agendamento_id, paciente_id, medico_id)
+  VALUES (v_agendamento.id, v_agendamento.paciente_id, v_agendamento.medico_id)
+  ON CONFLICT (agendamento_id) DO NOTHING;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE agendamento_id = p_agendamento_id;
+
+  RETURN v_consulta;
+END;
+$$;
+
+-- 4.11 RPC atômica: grava diagnóstico final, trava prontuário e conclui agendamento
+CREATE OR REPLACE FUNCTION public.finalizar_consulta(
+  p_consulta_id UUID,
+  p_queixa_evolucao TEXT,
+  p_diagnostico TEXT,
+  p_cid_codigo TEXT DEFAULT NULL,
+  p_conduta_orientacoes TEXT DEFAULT NULL
+)
+RETURNS public.consultas
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+  v_diagnostico TEXT := NULLIF(BTRIM(p_diagnostico), '');
+  v_cid TEXT := UPPER(NULLIF(BTRIM(p_cid_codigo), ''));
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem finalizar uma consulta.';
+  END IF;
+
+  IF v_diagnostico IS NULL OR char_length(v_diagnostico) < 5 THEN
+    RAISE EXCEPTION 'Informe o diagnóstico clínico (mínimo de 5 caracteres) antes de finalizar.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode finalizar consultas sob sua responsabilidade.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Esta consulta já foi finalizada anteriormente.';
+  END IF;
+
+  UPDATE public.consultas
+  SET queixa_evolucao = NULLIF(BTRIM(p_queixa_evolucao), ''),
+      diagnostico = v_diagnostico,
+      cid_codigo = v_cid,
+      conduta_orientacoes = NULLIF(BTRIM(p_conduta_orientacoes), ''),
+      finalizada_em = NOW(),
+      atualizado_em = NOW()
+  WHERE id = p_consulta_id
+  RETURNING * INTO v_consulta;
+
+  UPDATE public.agendamentos
+  SET status = 'CONCLUIDO',
+      atualizado_por_id = v_uid,
+      atualizado_em = NOW()
+  WHERE id = v_consulta.agendamento_id;
+
+  RETURN v_consulta;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.iniciar_consulta(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.finalizar_consulta(UUID, TEXT, TEXT, TEXT, TEXT) TO authenticated;
+
 UPDATE public.perfis
 SET data_nascimento = DATE '1994-05-18'
 WHERE id = '44444444-4444-4444-4444-444444444444'
@@ -597,7 +766,7 @@ CREATE TRIGGER trg_medicamentos_auditar_saldo_inicial
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_auditar_saldo_inicial_medicamento();
 
--- 4.10 Trigger de Regras de Negócio da Agenda Médica
+-- 4.12 Trigger de Regras de Negócio da Agenda Médica
 CREATE OR REPLACE FUNCTION public.fn_validar_regras_agendamento()
 RETURNS TRIGGER
 LANGUAGE plpgsql
@@ -694,6 +863,270 @@ CREATE TRIGGER trg_agendamentos_regras
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_validar_regras_agendamento();
 
+-- 4.13
+CREATE OR REPLACE FUNCTION public.fn_validar_anamnese()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+DECLARE
+  v_paciente_role TEXT;
+BEGIN
+  NEW.atualizado_em := NOW();
+
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos podem registrar ou atualizar anamneses.';
+  END IF;
+
+  SELECT role::TEXT INTO v_paciente_role
+  FROM public.perfis
+  WHERE id = NEW.paciente_id;
+
+  IF v_paciente_role IS DISTINCT FROM 'PACIENTE' THEN
+    RAISE EXCEPTION 'A anamnese deve estar vinculada a um perfil de paciente válido.';
+  END IF;
+
+  IF TG_OP = 'UPDATE' AND NEW.paciente_id IS DISTINCT FROM OLD.paciente_id THEN
+    RAISE EXCEPTION 'Não é permitido transferir uma anamnese para outro paciente.';
+  END IF;
+
+  NEW.atualizado_por_id := auth.uid();
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validar_anamnese ON public.anamneses;
+CREATE TRIGGER trg_validar_anamnese
+  BEFORE INSERT OR UPDATE ON public.anamneses
+  FOR EACH ROW
+  EXECUTE FUNCTION public.fn_validar_anamnese();
+
+-- 4.14
+CREATE OR REPLACE FUNCTION public.fn_validar_consulta()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = public
+AS $$
+BEGIN
+  NEW.atualizado_em := NOW();
+
+  IF current_user IN ('postgres', 'service_role') THEN
+    RETURN NEW;
+  END IF;
+
+  IF public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos podem registrar ou editar consultas clínicas.';
+  END IF;
+
+  IF NEW.medico_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'Você só pode editar consultas vinculadas ao seu próprio perfil médico.';
+  END IF;
+
+  IF TG_OP = 'UPDATE' THEN
+    IF OLD.finalizada_em IS NOT NULL THEN
+      RAISE EXCEPTION 'Consulta já finalizada não pode ser alterada.';
+    END IF;
+
+    IF NEW.agendamento_id IS DISTINCT FROM OLD.agendamento_id
+       OR NEW.paciente_id IS DISTINCT FROM OLD.paciente_id
+       OR NEW.medico_id IS DISTINCT FROM OLD.medico_id THEN
+      RAISE EXCEPTION 'Vínculos estruturais da consulta não podem ser alterados.';
+    END IF;
+
+    IF NEW.finalizada_em IS NOT NULL THEN
+      RAISE EXCEPTION 'Utilize a operação finalizar_consulta para encerrar o atendimento.';
+    END IF;
+  END IF;
+
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_validar_consulta ON public.consultas;
+CREATE TRIGGER trg_validar_consulta
+  BEFORE INSERT OR UPDATE ON public.consultas
+  FOR EACH ROW
+  EXECUTE FUNCTION public.fn_validar_consulta();
+
+-- 4.15 RPC atômica: cria ou atualiza receituário e seus itens enquanto a consulta estiver aberta
+CREATE OR REPLACE FUNCTION public.salvar_receituario(
+  p_consulta_id UUID,
+  p_validade_dias INTEGER DEFAULT 30,
+  p_observacoes_gerais TEXT DEFAULT NULL,
+  p_itens JSONB DEFAULT '[]'::jsonb
+)
+RETURNS public.receituarios
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+  v_receituario public.receituarios;
+  v_item JSONB;
+  v_med_id UUID;
+  v_med_nome TEXT;
+  v_dosagem TEXT;
+  v_frequencia TEXT;
+  v_duracao INTEGER;
+  v_instrucoes TEXT;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem emitir ou editar receituários.';
+  END IF;
+
+  IF p_validade_dias IS NULL OR p_validade_dias < 1 OR p_validade_dias > 180 THEN
+    RAISE EXCEPTION 'A validade do receituário deve ficar entre 1 e 180 dias.';
+  END IF;
+
+  IF p_itens IS NULL OR jsonb_typeof(p_itens) <> 'array' OR jsonb_array_length(p_itens) = 0 THEN
+    RAISE EXCEPTION 'Adicione ao menos um medicamento antes de salvar o receituário.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode prescrever receituários nas suas próprias consultas.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Não é possível alterar o receituário após a finalização da consulta.';
+  END IF;
+
+  INSERT INTO public.receituarios (
+    consulta_id,
+    paciente_id,
+    medico_id,
+    emitido_em,
+    validade_ate,
+    status,
+    observacoes_gerais
+  ) VALUES (
+    v_consulta.id,
+    v_consulta.paciente_id,
+    v_consulta.medico_id,
+    NOW(),
+    NOW() + make_interval(days => p_validade_dias),
+    'ATIVO',
+    NULLIF(BTRIM(p_observacoes_gerais), '')
+  )
+  ON CONFLICT (consulta_id) DO UPDATE
+    SET emitido_em = NOW(),
+        validade_ate = NOW() + make_interval(days => p_validade_dias),
+        status = 'ATIVO',
+        observacoes_gerais = NULLIF(BTRIM(p_observacoes_gerais), '')
+  RETURNING * INTO v_receituario;
+
+  DELETE FROM public.receituario_itens
+  WHERE receituario_id = v_receituario.id;
+
+  FOR v_item IN SELECT * FROM jsonb_array_elements(p_itens)
+  LOOP
+    v_med_id := NULLIF(BTRIM(COALESCE(v_item->>'medicamento_id', '')), '')::UUID;
+    v_med_nome := NULLIF(BTRIM(COALESCE(v_item->>'medicamento_nome', '')), '');
+    v_dosagem := NULLIF(BTRIM(COALESCE(v_item->>'dosagem', '')), '');
+    v_frequencia := NULLIF(BTRIM(COALESCE(v_item->>'frequencia', '')), '');
+    v_duracao := NULLIF(BTRIM(COALESCE(v_item->>'duracao_dias', '')), '')::INTEGER;
+    v_instrucoes := NULLIF(BTRIM(COALESCE(v_item->>'instrucoes', '')), '');
+
+    IF v_med_id IS NOT NULL THEN
+      SELECT nome INTO v_med_nome
+      FROM public.medicamentos
+      WHERE id = v_med_id
+        AND ativo = TRUE;
+
+      IF NOT FOUND THEN
+        RAISE EXCEPTION 'Medicamento selecionado do estoque não encontrado ou descontinuado.';
+      END IF;
+    END IF;
+
+    IF v_med_nome IS NULL OR char_length(v_med_nome) < 2 THEN
+      RAISE EXCEPTION 'Informe o nome do medicamento em todos os itens da prescrição.';
+    END IF;
+
+    IF v_dosagem IS NULL OR v_frequencia IS NULL THEN
+      RAISE EXCEPTION 'Informe dosagem e frequência para o medicamento %.', v_med_nome;
+    END IF;
+
+    IF v_duracao IS NULL OR v_duracao <= 0 OR v_duracao > 365 THEN
+      RAISE EXCEPTION 'A duração do tratamento deve estar entre 1 e 365 dias.';
+    END IF;
+
+    INSERT INTO public.receituario_itens (
+      receituario_id,
+      medicamento_id,
+      medicamento_nome,
+      dosagem,
+      frequencia,
+      duracao_dias,
+      instrucoes
+    ) VALUES (
+      v_receituario.id,
+      v_med_id,
+      v_med_nome,
+      v_dosagem,
+      v_frequencia,
+      v_duracao,
+      v_instrucoes
+    );
+  END LOOP;
+
+  RETURN v_receituario;
+END;
+$$;
+
+-- 4.16 RPC atômica: remove receituário opcional enquanto a consulta ainda estiver em aberto
+CREATE OR REPLACE FUNCTION public.remover_receituario(p_consulta_id UUID)
+RETURNS VOID
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_consulta public.consultas;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem remover receituários.';
+  END IF;
+
+  SELECT * INTO v_consulta
+  FROM public.consultas
+  WHERE id = p_consulta_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Consulta não encontrada.';
+  END IF;
+
+  IF v_consulta.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode alterar receituários das suas próprias consultas.';
+  END IF;
+
+  IF v_consulta.finalizada_em IS NOT NULL THEN
+    RAISE EXCEPTION 'Não é possível remover o receituário de uma consulta já finalizada.';
+  END IF;
+
+  DELETE FROM public.receituarios
+  WHERE consulta_id = p_consulta_id;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.salvar_receituario(UUID, INTEGER, TEXT, JSONB) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.remover_receituario(UUID) TO authenticated;
+
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO
 -- ============================================================================
@@ -706,6 +1139,7 @@ ALTER TABLE public.agendamentos ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.consultas ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.receituarios ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.receituario_itens ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.anamneses ENABLE ROW LEVEL SECURITY;
 
 -- PERFIS
 DROP POLICY IF EXISTS "perfis_leitura_autenticada" ON public.perfis;
@@ -809,23 +1243,39 @@ CREATE POLICY "agendamentos_update" ON public.agendamentos
       WITH CHECK (public.current_app_role() IN ('RECEPCIONISTA', 'MEDICO') OR paciente_id = auth.uid());
 
 -- CONSULTAS
-DROP POLICY IF EXISTS "consultas_acesso" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_select" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_insert_medico" ON public.consultas;
-DROP POLICY IF EXISTS "consultas_update_medico" ON public.consultas;
-
-CREATE POLICY "consultas_select" ON public.consultas
+DROP POLICY IF EXISTS consultas_select_restrito ON public.consultas;
+CREATE POLICY consultas_select_restrito ON public.consultas
   FOR SELECT TO authenticated
-                                   USING (public.current_app_role() IN ('MEDICO', 'RECEPCIONISTA') OR paciente_id = auth.uid());
+  USING (
+    public.current_app_role() = 'MEDICO'
+    OR (
+      public.current_app_role() = 'PACIENTE'
+      AND paciente_id = auth.uid()
+      AND finalizada_em IS NOT NULL
+    )
+  );
 
-CREATE POLICY "consultas_insert_medico" ON public.consultas
+DROP POLICY IF EXISTS consultas_insert_medico ON public.consultas;
+CREATE POLICY consultas_insert_medico ON public.consultas
   FOR INSERT TO authenticated
-  WITH CHECK (public.current_app_role() = 'MEDICO');
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+  );
 
-CREATE POLICY "consultas_update_medico" ON public.consultas
+DROP POLICY IF EXISTS consultas_update_medico ON public.consultas;
+CREATE POLICY consultas_update_medico ON public.consultas
   FOR UPDATE TO authenticated
-                      USING (public.current_app_role() = 'MEDICO')
-      WITH CHECK (public.current_app_role() = 'MEDICO');
+  USING (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND finalizada_em IS NULL
+  )
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND finalizada_em IS NULL
+  );
 
 -- RECEITUÁRIOS E ITENS
 DROP POLICY IF EXISTS "receituarios_acesso" ON public.receituarios;
@@ -842,18 +1292,27 @@ CREATE POLICY "receituarios_select" ON public.receituarios
 
 CREATE POLICY "receituarios_insert_medico" ON public.receituarios
   FOR INSERT TO authenticated
-  WITH CHECK (public.current_app_role() = 'MEDICO');
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND medico_id = auth.uid()
+    AND EXISTS (
+      SELECT 1 FROM public.consultas c
+      WHERE c.id = consulta_id
+        AND c.medico_id = auth.uid()
+        AND c.finalizada_em IS NULL
+    )
+  );
 
 CREATE POLICY "receituarios_update" ON public.receituarios
   FOR UPDATE TO authenticated
-                      USING (
-                      public.current_app_role() = 'MEDICO'
-                      OR (paciente_id = auth.uid() AND status = 'VENCIDO')
-                      )
-      WITH CHECK (
-                      public.current_app_role() = 'MEDICO'
-                      OR (paciente_id = auth.uid() AND status = 'REEMISSAO_SOLICITADA')
-                      );
+  USING (
+    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
+    OR (paciente_id = auth.uid() AND status = 'VENCIDO')
+  )
+  WITH CHECK (
+    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
+    OR (paciente_id = auth.uid() AND status = 'REEMISSAO_SOLICITADA')
+  );
 
 CREATE POLICY "receituario_itens_select" ON public.receituario_itens
   FOR SELECT TO authenticated
@@ -867,6 +1326,36 @@ CREATE POLICY "receituario_itens_select" ON public.receituario_itens
 
 CREATE POLICY "receituario_itens_insert_medico" ON public.receituario_itens
   FOR INSERT TO authenticated
+  WITH CHECK (
+    public.current_app_role() = 'MEDICO'
+    AND EXISTS (
+      SELECT 1
+      FROM public.receituarios r
+      JOIN public.consultas c ON c.id = r.consulta_id
+      WHERE r.id = receituario_id
+        AND r.medico_id = auth.uid()
+        AND c.finalizada_em IS NULL
+    )
+  );
+
+-- ANAMNESES
+DROP POLICY IF EXISTS anamneses_select_restrito ON public.anamneses;
+CREATE POLICY anamneses_select_restrito ON public.anamneses
+  FOR SELECT TO authenticated
+  USING (
+    public.current_app_role() = 'MEDICO'
+    OR (public.current_app_role() = 'PACIENTE' AND paciente_id = auth.uid())
+  );
+
+DROP POLICY IF EXISTS anamneses_insert_medico ON public.anamneses;
+CREATE POLICY anamneses_insert_medico ON public.anamneses
+  FOR INSERT TO authenticated
+  WITH CHECK (public.current_app_role() = 'MEDICO');
+
+DROP POLICY IF EXISTS anamneses_update_medico ON public.anamneses;
+CREATE POLICY anamneses_update_medico ON public.anamneses
+  FOR UPDATE TO authenticated
+  USING (public.current_app_role() = 'MEDICO')
   WITH CHECK (public.current_app_role() = 'MEDICO');
 
 -- ============================================================================
@@ -1006,7 +1495,7 @@ INSERT INTO public.agendamentos (
   ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.consultas (
-  id, agendamento_id, paciente_id, medico_id, queixa_principal, diagnostico, cid_10, conduta_clinica, realizada_em
+  id, agendamento_id, paciente_id, medico_id, queixa_evolucao, diagnostico, cid_codigo, conduta_orientacoes, iniciada_em, finalizada_em
 ) VALUES
     (
       'dddddddd-0001-0001-0001-000000000001',
@@ -1017,7 +1506,8 @@ INSERT INTO public.consultas (
       'Hipertensão arterial essencial leve',
       'I10',
       'Iniciar terapia medicamentosa e monitoramento residencial da PA.',
-      NOW() - INTERVAL '45 days'
+      NOW() - INTERVAL '45 days',
+      NOW() - INTERVAL '45 days' + INTERVAL '25 minutes'
     ),
     (
       'dddddddd-0001-0001-0001-000000000002',
@@ -1028,7 +1518,8 @@ INSERT INTO public.consultas (
       'Faringoamigdalite bacteriana aguda',
       'J03.9',
       'Antibioticoterapia por 7 dias e sintomáticos.',
-      NOW() - INTERVAL '3 days'
+      NOW() - INTERVAL '3 days',
+      NOW() - INTERVAL '3 days' + INTERVAL '25 minutes'
     )
   ON CONFLICT (id) DO NOTHING;
 
@@ -1057,13 +1548,15 @@ INSERT INTO public.receituarios (
     )
   ON CONFLICT (id) DO NOTHING;
 
+-- Seed de itens do receituario
 INSERT INTO public.receituario_itens (
-  id, receituario_id, medicamento_id, dosagem, frequencia, duracao_dias, instrucoes
+  id, receituario_id, medicamento_id, medicamento_nome, dosagem, frequencia, duracao_dias, instrucoes
 ) VALUES
     (
       'ffffffff-0001-0001-0001-000000000001',
       'eeeeeeee-0001-0001-0001-000000000001',
       'aaaaaaaa-0001-0001-0001-000000000003',
+      'Losartana Potássica 50mg',
       '1 comprimido (50mg)',
       'A cada 24 horas',
       30,
@@ -1073,6 +1566,7 @@ INSERT INTO public.receituario_itens (
       'ffffffff-0001-0001-0001-000000000002',
       'eeeeeeee-0001-0001-0001-000000000002',
       'aaaaaaaa-0001-0001-0001-000000000001',
+      'Amoxicilina 500mg',
       '1 cápsula (500mg)',
       'A cada 8 horas',
       7,
@@ -1082,9 +1576,41 @@ INSERT INTO public.receituario_itens (
       'ffffffff-0001-0001-0001-000000000003',
       'eeeeeeee-0001-0001-0001-000000000002',
       'aaaaaaaa-0001-0001-0001-000000000002',
+      'Dipirona Monoidratada 1g',
       '1 comprimido (1g)',
       'A cada 6 horas se febre ou dor',
       3,
       'Uso apenas sintomático.'
     )
   ON CONFLICT (id) DO NOTHING;
+
+-- Seed de anamnese
+INSERT INTO public.anamneses (
+  paciente_id,
+  tipo_sanguineo,
+  alergias,
+  condicoes_cronicas,
+  medicacoes_uso_continuo,
+  cirurgias_previas,
+  historico_familiar,
+  observacoes_gerais,
+  atualizado_por_id
+)
+SELECT
+  p.id,
+  'O+',
+  'Dipirona sódica (urticária leve)',
+  'Hipertensão arterial estágio 1 controlada',
+  'Losartana Potássica 50mg — 1x ao dia pela manhã',
+  'Apendicectomia (2016), sem intercorrências',
+  'Pai hipertenso; mãe com hipotireoidismo',
+  'Pratica caminhada 3x por semana. Nega tabagismo.',
+  m.id
+FROM public.perfis p
+CROSS JOIN LATERAL (
+  SELECT id FROM public.perfis WHERE role = 'MEDICO' ORDER BY criado_em ASC LIMIT 1
+) m
+WHERE p.email = 'paciente@medicore.com'
+ON CONFLICT (paciente_id) DO NOTHING;
+
+NOTIFY pgrst, 'reload schema';

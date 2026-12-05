@@ -1,0 +1,397 @@
+<section
+  class="surface-card anamnese-panel"
+  aria-labelledby="anamnese-heading"
+>
+  <div class="section-heading">
+    <div>
+      <h2 id="anamnese-heading">Anamnese do Paciente</h2>
+      <span>Ficha clínica contínua • compartilhada entre especialidades</span>
+    </div>
+
+    @if (!readOnly() && !isEditing() && anamnese()) {
+      <p-button
+        type="button"
+        label="Editar Anamnese"
+        icon="pi pi-pencil"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        (onClick)="startEditing()"
+      />
+    }
+  </div>
+
+  @if (alergiasAlerta(); as alergias) {
+    <div
+      class="allergy-banner"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-exclamation-triangle"
+        aria-hidden="true"
+      ></i>
+      <div>
+        <strong>Atenção — Alergias registradas</strong>
+        <p>{{ alergias }}</p>
+      </div>
+    </div>
+  }
+
+  @if (anamneseService.error(); as loadError) {
+    <div
+      role="alert"
+      aria-live="assertive"
+      class="mb-md"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ loadError }}
+      </p-message>
+    </div>
+  }
+
+  @if (anamneseService.isLoading() && !anamnese() && !isEditing()) {
+    <div
+      class="state-box"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-spin pi-spinner"
+        aria-hidden="true"
+      ></i>
+      <p>Carregando ficha de anamnese...</p>
+    </div>
+  } @else if (isEditing()) {
+    @if (submitError()) {
+      <div
+        role="alert"
+        aria-live="assertive"
+        class="mb-md"
+      >
+        <p-message
+          severity="error"
+          styleClass="w-full"
+        >
+          {{ submitError()! }}
+        </p-message>
+      </div>
+    }
+
+    <form
+      class="dialog-form"
+      (submit)="onSubmit($event)"
+      novalidate
+    >
+      <div class="dialog-form__row">
+        <div class="dialog-form__field">
+          <label for="anam-tipo-sanguineo">Tipo Sanguíneo</label>
+          <select
+            id="anam-tipo-sanguineo"
+            class="dialog-form__select"
+            [formField]="anamneseForm.tipo_sanguineo"
+          >
+            <option value="">Não informado</option>
+            @for (tipo of tipoSanguineoOptions; track tipo) {
+              <option [value]="tipo">{{ tipo }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="anam-alergias">Alergias Conhecidas</label>
+          <textarea
+            id="anam-alergias"
+            class="dialog-form__textarea anamnese-panel__short-textarea"
+            rows="2"
+            [formField]="anamneseForm.alergias"
+            [attr.aria-invalid]="
+              anamneseForm.alergias().touched() && anamneseForm.alergias().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.alergias().touched() && anamneseForm.alergias().invalid()
+                ? 'anam-alergias-err'
+                : 'anam-alergias-hint'
+            "
+            placeholder="Ex: Dipirona, Penicilina, frutos do mar..."
+          ></textarea>
+          @if (anamneseForm.alergias().touched() && anamneseForm.alergias().invalid()) {
+            <span
+              id="anam-alergias-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.alergias().errors()[0]?.message }}
+            </span>
+          } @else {
+            <span
+              id="anam-alergias-hint"
+              class="dialog-form__hint"
+            >
+              Destacado automaticamente em alerta antes da prescrição.
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-form__row">
+        <div class="dialog-form__field">
+          <label for="anam-cronicas">Condições Crônicas / Comorbidades</label>
+          <textarea
+            id="anam-cronicas"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="anamneseForm.condicoes_cronicas"
+            [attr.aria-invalid]="
+              anamneseForm.condicoes_cronicas().touched() &&
+              anamneseForm.condicoes_cronicas().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.condicoes_cronicas().touched() &&
+              anamneseForm.condicoes_cronicas().invalid()
+                ? 'anam-cronicas-err'
+                : null
+            "
+            placeholder="Ex: Hipertensão arterial, diabetes tipo 2, asma..."
+          ></textarea>
+          @if (
+            anamneseForm.condicoes_cronicas().touched() &&
+            anamneseForm.condicoes_cronicas().invalid()
+          ) {
+            <span
+              id="anam-cronicas-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.condicoes_cronicas().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="anam-medicacoes">Medicações de Uso Contínuo</label>
+          <textarea
+            id="anam-medicacoes"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="anamneseForm.medicacoes_uso_continuo"
+            [attr.aria-invalid]="
+              anamneseForm.medicacoes_uso_continuo().touched() &&
+              anamneseForm.medicacoes_uso_continuo().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.medicacoes_uso_continuo().touched() &&
+              anamneseForm.medicacoes_uso_continuo().invalid()
+                ? 'anam-medicacoes-err'
+                : null
+            "
+            placeholder="Ex: Losartana 50mg 1x/dia, Metformina 850mg..."
+          ></textarea>
+          @if (
+            anamneseForm.medicacoes_uso_continuo().touched() &&
+            anamneseForm.medicacoes_uso_continuo().invalid()
+          ) {
+            <span
+              id="anam-medicacoes-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.medicacoes_uso_continuo().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-form__row">
+        <div class="dialog-form__field">
+          <label for="anam-cirurgias">Cirurgias e Internações Prévias</label>
+          <textarea
+            id="anam-cirurgias"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="anamneseForm.cirurgias_previas"
+            [attr.aria-invalid]="
+              anamneseForm.cirurgias_previas().touched() &&
+              anamneseForm.cirurgias_previas().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.cirurgias_previas().touched() &&
+              anamneseForm.cirurgias_previas().invalid()
+                ? 'anam-cirurgias-err'
+                : null
+            "
+            placeholder="Ex: Apendicectomia (2016), cesariana..."
+          ></textarea>
+          @if (
+            anamneseForm.cirurgias_previas().touched() && anamneseForm.cirurgias_previas().invalid()
+          ) {
+            <span
+              id="anam-cirurgias-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.cirurgias_previas().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="anam-familiar">Histórico Familiar</label>
+          <textarea
+            id="anam-familiar"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="anamneseForm.historico_familiar"
+            [attr.aria-invalid]="
+              anamneseForm.historico_familiar().touched() &&
+              anamneseForm.historico_familiar().invalid()
+            "
+            [attr.aria-describedby]="
+              anamneseForm.historico_familiar().touched() &&
+              anamneseForm.historico_familiar().invalid()
+                ? 'anam-familiar-err'
+                : null
+            "
+            placeholder="Ex: Pai hipertenso, histórico materno de cardiopatia..."
+          ></textarea>
+          @if (
+            anamneseForm.historico_familiar().touched() &&
+            anamneseForm.historico_familiar().invalid()
+          ) {
+            <span
+              id="anam-familiar-err"
+              class="dialog-form__error"
+            >
+              {{ anamneseForm.historico_familiar().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-form__field">
+        <label for="anam-obs">Hábitos de Vida e Observações Gerais</label>
+        <textarea
+          id="anam-obs"
+          class="dialog-form__textarea"
+          rows="3"
+          [formField]="anamneseForm.observacoes_gerais"
+          [attr.aria-invalid]="
+            anamneseForm.observacoes_gerais().touched() &&
+            anamneseForm.observacoes_gerais().invalid()
+          "
+          [attr.aria-describedby]="
+            anamneseForm.observacoes_gerais().touched() &&
+            anamneseForm.observacoes_gerais().invalid()
+              ? 'anam-obs-err'
+              : null
+          "
+          placeholder="Ex: Tabagismo, etilismo, atividade física, observações relevantes..."
+        ></textarea>
+        @if (
+          anamneseForm.observacoes_gerais().touched() && anamneseForm.observacoes_gerais().invalid()
+        ) {
+          <span
+            id="anam-obs-err"
+            class="dialog-form__error"
+          >
+            {{ anamneseForm.observacoes_gerais().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      <div class="dialog-form__actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="anamneseService.isSubmitting()"
+          (onClick)="cancelEditing()"
+        />
+        <p-button
+          type="submit"
+          [label]="anamnese() ? 'Salvar Alterações' : 'Cadastrar Anamnese'"
+          icon="pi pi-check"
+          [loading]="anamneseService.isSubmitting()"
+          [disabled]="anamneseForm().invalid() || anamneseService.isSubmitting()"
+        />
+      </div>
+    </form>
+  } @else if (anamnese(); as ficha) {
+    <dl class="detail-meta anamnese-panel__grid">
+      <div class="detail-meta__item">
+        <dt>Tipo Sanguíneo</dt>
+        <dd>{{ ficha.tipo_sanguineo || 'Não informado' }}</dd>
+      </div>
+
+      <div class="detail-meta__item">
+        <dt>Alergias Conhecidas</dt>
+        <dd class="anamnese-panel__multiline">{{ ficha.alergias || 'Nenhuma registrada' }}</dd>
+      </div>
+
+      <div class="detail-meta__item">
+        <dt>Condições Crônicas</dt>
+        <dd class="anamnese-panel__multiline">
+          {{ ficha.condicoes_cronicas || 'Nenhuma registrada' }}
+        </dd>
+      </div>
+
+      <div class="detail-meta__item">
+        <dt>Medicações de Uso Contínuo</dt>
+        <dd class="anamnese-panel__multiline">
+          {{ ficha.medicacoes_uso_continuo || 'Nenhuma registrada' }}
+        </dd>
+      </div>
+
+      <div class="detail-meta__item">
+        <dt>Cirurgias / Internações Prévias</dt>
+        <dd class="anamnese-panel__multiline">
+          {{ ficha.cirurgias_previas || 'Nenhuma registrada' }}
+        </dd>
+      </div>
+
+      <div class="detail-meta__item">
+        <dt>Histórico Familiar</dt>
+        <dd class="anamnese-panel__multiline">
+          {{ ficha.historico_familiar || 'Não informado' }}
+        </dd>
+      </div>
+
+      @if (ficha.observacoes_gerais) {
+        <div class="detail-meta__item anamnese-panel__full">
+          <dt>Hábitos de Vida e Observações Gerais</dt>
+          <dd class="anamnese-panel__multiline">{{ ficha.observacoes_gerais }}</dd>
+        </div>
+      }
+    </dl>
+
+    <footer class="anamnese-panel__footer">
+      <p class="audit-caption">
+        <i
+          class="pi pi-history"
+          aria-hidden="true"
+        ></i>
+        Atualizada em {{ ficha.atualizado_em | date: 'dd/MM/yyyy HH:mm' }}
+        @if (ficha.atualizado_por?.nome_completo; as autor) {
+          por {{ autor }}
+        }
+      </p>
+    </footer>
+  } @else {
+    <div class="state-box">
+      <i
+        class="pi pi-file-plus"
+        aria-hidden="true"
+      ></i>
+      <p>{{ pacienteNome() }} ainda não possui ficha de anamnese registrada (primeira consulta).</p>
+      @if (!readOnly()) {
+        <p-button
+          type="button"
+          label="Preencher Anamnese"
+          icon="pi pi-plus"
+          size="small"
+          (onClick)="startEditing()"
+        />
+      }
+    </div>
+  }
+</section>

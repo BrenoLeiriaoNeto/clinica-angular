@@ -22,6 +22,10 @@ describe('StatusLabelPipe', () => {
     ['CONCLUIDO', 'Concluído', 'success'],
     ['FALTA_COBRADA', 'Falta Cobrada', 'danger'],
     ['REAGENDAMENTO_SOLICITADO', 'Reagendamento Solicitado', 'warn'],
+    ['VENCIDO', 'Vencido', 'danger'],
+    ['REEMISSAO_SOLICITADA', 'Reemissão Solicitada', 'warn'],
+    ['REEMITIDO', 'Reemitido', 'info'],
+    ['RECUSADO', 'Recusado', 'danger'],
   ])('maps %s to label "%s" and severity "%s"', (status, expectedLabel, expectedSeverity) => {
     expect(pipe.transform(status)).toBe(expectedLabel);
     expect(getStatusSeverity(status)).toBe(expectedSeverity);

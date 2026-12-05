@@ -9,3 +9,12 @@ export const PACIENTE_AGENDAMENTOS_SELECT =
 
 export const AGENDAMENTOS_SELECT =
   '*,paciente:perfis!paciente_id(id,nome_completo,email,documento,telefone,data_nascimento),medico:perfis!medico_id(id,nome_completo,especialidade,documento),atualizado_por:perfis!atualizado_por_id(id,nome_completo,role)';
+
+export const ANAMNESE_SELECT =
+  '*,atualizado_por:perfis!atualizado_por_id(id,nome_completo,especialidade)';
+
+export const CONSULTA_SELECT =
+  '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento)';
+
+export const RECEITUARIO_SELECT =
+  '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento),itens:receituario_itens(id,receituario_id,medicamento_id,medicamento_nome,dosagem,frequencia,duracao_dias,instrucoes,medicamento:medicamentos(id,codigo_sku,nome,principio_ativo,unidade_medida,quantidade_atual,status,ativo))';

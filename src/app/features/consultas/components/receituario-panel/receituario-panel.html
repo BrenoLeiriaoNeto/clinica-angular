@@ -1,0 +1,495 @@
+<section
+  class="surface-card receituario-panel"
+  aria-labelledby="receituario-heading"
+>
+  <div class="section-heading">
+    <div>
+      <h2 id="receituario-heading">Receituário Médico (Opcional)</h2>
+      <span>
+        @if (isFinalized()) {
+          Prescrição vinculada a esta consulta encerrada
+        } @else {
+          Busque no estoque da clínica ou digite livremente um medicamento externo
+        }
+      </span>
+    </div>
+
+    @if (receituarioAtual(); as rec) {
+      <div class="receituario-panel__header-badges">
+        <app-status-badge [status]="rec.status" />
+        @if (hasUnsavedChanges() && !isFinalized()) {
+          <span class="unsaved-pill">Alterações não salvas</span>
+        }
+      </div>
+    } @else if (hasUnsavedChanges() && !isFinalized()) {
+      <span class="unsaved-pill">Rascunho não salvo</span>
+    }
+  </div>
+
+  @if (alergias(); as alergiaTexto) {
+    <div
+      class="allergy-reminder"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-exclamation-triangle"
+        aria-hidden="true"
+      ></i>
+      <span>
+        <strong>Atenção antes de prescrever — Alergias:</strong>
+        {{ alergiaTexto }}
+      </span>
+    </div>
+  }
+
+  @if (submitError() || receituariosService.error(); as errMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errMsg }}
+      </p-message>
+    </div>
+  }
+
+  @if (receituariosService.isLoading() && !receituarioAtual() && draftItems().length === 0) {
+    <div
+      class="state-box"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-spin pi-spinner"
+        aria-hidden="true"
+      ></i>
+      <p>Carregando receituário da consulta...</p>
+    </div>
+  } @else if (isFinalized()) {
+    <!-- MODO SOMENTE LEITURA APÓS FINALIZAÇÃO -->
+    @if (receituarioAtual(); as rec) {
+      <div class="rx-meta">
+        <span>
+          <strong>Emitido em:</strong>
+          {{ rec.emitido_em | date: 'dd/MM/yyyy HH:mm' }}
+        </span>
+        <span>
+          <strong>Válido até:</strong>
+          {{ rec.validade_ate | date: 'dd/MM/yyyy' }}
+        </span>
+      </div>
+
+      <ol class="rx-list">
+        @for (item of rec.itens ?? []; track item.id) {
+          <li class="rx-item">
+            <div class="rx-item__header">
+              <strong>{{ item.medicamento_nome }}</strong>
+              <span
+                class="origin-pill"
+                [class.origin-pill--stock]="item.medicamento_id !== null"
+                [class.origin-pill--external]="item.medicamento_id === null"
+              >
+                {{ item.medicamento_id ? 'Catálogo da Clínica' : 'Farmácia Externa' }}
+              </span>
+            </div>
+            <p class="rx-item__posology">
+              {{ item.dosagem }} • {{ item.frequencia }} • por {{ item.duracao_dias }}
+              {{ item.duracao_dias === 1 ? 'dia' : 'dias' }}
+            </p>
+            @if (item.instrucoes) {
+              <p class="rx-item__notes">{{ item.instrucoes }}</p>
+            }
+          </li>
+        }
+      </ol>
+
+      @if (rec.observacoes_gerais) {
+        <div class="rx-general-notes">
+          <strong>Orientações Gerais da Receita:</strong>
+          <p>{{ rec.observacoes_gerais }}</p>
+        </div>
+      }
+    } @else {
+      <div class="state-box">
+        <i
+          class="pi pi-file"
+          aria-hidden="true"
+        ></i>
+        <p>Nenhum receituário foi emitido para esta consulta.</p>
+      </div>
+    }
+  } @else {
+    <!-- CONSTRUTOR DE ITEM HÍBRIDO -->
+    <form
+      class="dialog-form rx-builder"
+      (submit)="onAddItem($event)"
+      novalidate
+    >
+      <div class="dialog-form__field">
+        @if (selectedCatalogMed(); as med) {
+          <span class="rx-field-label">Medicamento Selecionado (Catálogo da Clínica)</span>
+          <div class="selected-catalog-pill">
+            <div>
+              <strong>{{ med.nome }}</strong>
+              <span>
+                {{ med.principio_ativo }} •
+                @if (med.quantidade_atual === 0) {
+                  Sem saldo na clínica (paciente adquire fora)
+                } @else {
+                  {{ med.quantidade_atual }} unid. em estoque
+                }
+              </span>
+            </div>
+            <p-button
+              type="button"
+              label="Trocar"
+              severity="secondary"
+              [text]="true"
+              size="small"
+              (onClick)="onClearCatalogMed()"
+            />
+          </div>
+        } @else {
+          <label for="rx-med-nome">Medicamento (Catálogo da Clínica ou Externo) *</label>
+          <input
+            pInputText
+            id="rx-med-nome"
+            type="text"
+            autocomplete="off"
+            [formField]="itemForm.medicamento_nome"
+            (input)="onMedicamentoNameInput()"
+            [attr.aria-invalid]="
+              itemForm.medicamento_nome().touched() && itemForm.medicamento_nome().invalid()
+            "
+            [attr.aria-describedby]="
+              itemForm.medicamento_nome().touched() && itemForm.medicamento_nome().invalid()
+                ? 'rx-med-nome-err'
+                : 'rx-med-nome-hint'
+            "
+            placeholder="Busque no estoque (ex: Amoxicilina) ou digite um medicamento externo..."
+          />
+          @if (itemForm.medicamento_nome().touched() && itemForm.medicamento_nome().invalid()) {
+            <span
+              id="rx-med-nome-err"
+              class="dialog-form__error"
+            >
+              {{ itemForm.medicamento_nome().errors()[0]?.message }}
+            </span>
+          } @else {
+            <span
+              id="rx-med-nome-hint"
+              class="dialog-form__hint"
+            >
+              Selecione um item do estoque abaixo ou mantenha o texto digitado como prescrição
+              externa.
+            </span>
+          }
+
+          @if (catalogSuggestions().length > 0) {
+            <ul
+              class="catalog-suggestions"
+              aria-label="Sugestões do estoque da clínica"
+            >
+              @for (med of catalogSuggestions(); track med.id) {
+                <li>
+                  <button
+                    type="button"
+                    class="catalog-option"
+                    (click)="onSelectCatalogMed(med)"
+                  >
+                    <div class="catalog-option__info">
+                      <strong>{{ med.nome }}</strong>
+                      <span>{{ med.codigo_sku }} • {{ med.principio_ativo }}</span>
+                    </div>
+                    <span
+                      class="stock-indicator"
+                      [class.stock-indicator--ok]="
+                        med.status === 'NORMAL' && med.quantidade_atual > 0
+                      "
+                      [class.stock-indicator--low]="
+                        med.status === 'REPOSICAO' && med.quantidade_atual > 0
+                      "
+                      [class.stock-indicator--empty]="med.quantidade_atual === 0"
+                    >
+                      @if (med.quantidade_atual === 0) {
+                        Sem estoque
+                      } @else if (med.status === 'REPOSICAO') {
+                        Baixo ({{ med.quantidade_atual }})
+                      } @else {
+                        Disponível ({{ med.quantidade_atual }})
+                      }
+                    </span>
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        }
+      </div>
+
+      <div class="rx-builder__posology-grid">
+        <div class="dialog-form__field">
+          <label for="rx-dosagem">Dosagem *</label>
+          <input
+            pInputText
+            id="rx-dosagem"
+            type="text"
+            [formField]="itemForm.dosagem"
+            [attr.aria-invalid]="itemForm.dosagem().touched() && itemForm.dosagem().invalid()"
+            [attr.aria-describedby]="
+              itemForm.dosagem().touched() && itemForm.dosagem().invalid() ? 'rx-dosagem-err' : null
+            "
+            placeholder="Ex: 1 cápsula (500mg)"
+          />
+          @if (itemForm.dosagem().touched() && itemForm.dosagem().invalid()) {
+            <span
+              id="rx-dosagem-err"
+              class="dialog-form__error"
+            >
+              {{ itemForm.dosagem().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="rx-frequencia">Frequência *</label>
+          <input
+            pInputText
+            id="rx-frequencia"
+            type="text"
+            [formField]="itemForm.frequencia"
+            [attr.aria-invalid]="itemForm.frequencia().touched() && itemForm.frequencia().invalid()"
+            [attr.aria-describedby]="
+              itemForm.frequencia().touched() && itemForm.frequencia().invalid()
+                ? 'rx-frequencia-err'
+                : null
+            "
+            placeholder="Ex: A cada 8 horas"
+          />
+          @if (itemForm.frequencia().touched() && itemForm.frequencia().invalid()) {
+            <span
+              id="rx-frequencia-err"
+              class="dialog-form__error"
+            >
+              {{ itemForm.frequencia().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="rx-duracao">Duração (dias) *</label>
+          <input
+            pInputText
+            id="rx-duracao"
+            type="number"
+            [formField]="itemForm.duracao_dias"
+            [attr.aria-invalid]="
+              itemForm.duracao_dias().touched() && itemForm.duracao_dias().invalid()
+            "
+            [attr.aria-describedby]="
+              itemForm.duracao_dias().touched() && itemForm.duracao_dias().invalid()
+                ? 'rx-duracao-err'
+                : null
+            "
+          />
+          @if (itemForm.duracao_dias().touched() && itemForm.duracao_dias().invalid()) {
+            <span
+              id="rx-duracao-err"
+              class="dialog-form__error"
+            >
+              {{ itemForm.duracao_dias().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-form__field">
+        <label for="rx-instrucoes">Instruções de Uso (Opcional)</label>
+        <textarea
+          id="rx-instrucoes"
+          class="dialog-form__textarea rx-builder__short-textarea"
+          rows="2"
+          [formField]="itemForm.instrucoes"
+          [attr.aria-invalid]="itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()"
+          [attr.aria-describedby]="
+            itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()
+              ? 'rx-instrucoes-err'
+              : null
+          "
+          placeholder="Ex: Tomar após as refeições, evitar álcool durante o tratamento..."
+        ></textarea>
+        @if (itemForm.instrucoes().touched() && itemForm.instrucoes().invalid()) {
+          <span
+            id="rx-instrucoes-err"
+            class="dialog-form__error"
+          >
+            {{ itemForm.instrucoes().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      <div class="rx-builder__add-row">
+        <p-button
+          type="submit"
+          label="Adicionar Medicamento à Receita"
+          icon="pi pi-plus"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+        />
+      </div>
+    </form>
+
+    <!-- LISTA DE ITENS PRESCRITOS -->
+    <div class="rx-section">
+      <div class="rx-section__header">
+        <h3>Itens no Receituário ({{ draftItems().length }})</h3>
+      </div>
+
+      @if (draftItems().length === 0) {
+        <div class="state-box">
+          <i
+            class="pi pi-list"
+            aria-hidden="true"
+          ></i>
+          <p>
+            Nenhum medicamento adicionado ainda. Se esta consulta não exigir prescrição, basta
+            seguir para a aba Diagnóstico e finalizar.
+          </p>
+        </div>
+      } @else {
+        <ol class="rx-list">
+          @for (item of draftItems(); track item.localId) {
+            <li class="rx-item">
+              <div class="rx-item__header">
+                <div class="rx-item__title">
+                  <strong>{{ item.medicamento_nome }}</strong>
+                  <span
+                    class="origin-pill"
+                    [class.origin-pill--stock]="item.medicamento_id !== null"
+                    [class.origin-pill--external]="item.medicamento_id === null"
+                  >
+                    {{ item.medicamento_id ? 'Catálogo da Clínica' : 'Farmácia Externa' }}
+                  </span>
+                </div>
+
+                <p-button
+                  type="button"
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  [ariaLabel]="'Remover ' + item.medicamento_nome + ' do receituário'"
+                  (onClick)="onRemoveItem(item.localId)"
+                />
+              </div>
+
+              <p class="rx-item__posology">
+                {{ item.dosagem }} • {{ item.frequencia }} • por {{ item.duracao_dias }}
+                {{ item.duracao_dias === 1 ? 'dia' : 'dias' }}
+              </p>
+
+              @if (item.instrucoes) {
+                <p class="rx-item__notes">{{ item.instrucoes }}</p>
+              }
+            </li>
+          }
+        </ol>
+
+        <div class="rx-footer-fields">
+          <div class="dialog-form__field">
+            <label for="rx-validade">Validade da Receita</label>
+            <select
+              id="rx-validade"
+              class="dialog-form__select"
+              [value]="validadeDias()"
+              (change)="onValidadeChange($event)"
+            >
+              @for (days of validadeOptions; track days) {
+                <option
+                  [value]="days"
+                  [selected]="days === validadeDias()"
+                >
+                  {{ days }} dias
+                </option>
+              }
+            </select>
+          </div>
+
+          <div class="dialog-form__field">
+            <label for="rx-obs-gerais">Orientações Gerais da Receita (Opcional)</label>
+            <textarea
+              id="rx-obs-gerais"
+              class="dialog-form__textarea rx-builder__short-textarea"
+              rows="2"
+              [value]="observacoesGerais()"
+              (input)="onObservacoesChange($event)"
+              placeholder="Ex: Retornar em caso de reação alérgica ou persistência dos sintomas..."
+            ></textarea>
+          </div>
+        </div>
+      }
+    </div>
+
+    <div class="dialog-form__actions">
+      @if (receituarioAtual()) {
+        <p-button
+          type="button"
+          label="Remover Receituário"
+          icon="pi pi-trash"
+          severity="danger"
+          [text]="true"
+          [disabled]="receituariosService.isSubmitting()"
+          (onClick)="onRequestRemoveReceituario()"
+        />
+      }
+
+      <p-button
+        type="button"
+        label="Salvar Receituário"
+        icon="pi pi-check"
+        [loading]="receituariosService.isSubmitting()"
+        [disabled]="draftItems().length === 0 || receituariosService.isSubmitting()"
+        (onClick)="onSaveReceituario()"
+      />
+    </div>
+  }
+  <p-dialog
+    [visible]="confirmRemoveVisible()"
+    (visibleChange)="confirmRemoveVisible.set($event)"
+    header="Remover Receituário"
+    [modal]="true"
+    [draggable]="false"
+    [style]="{ width: '28rem', maxWidth: '94vw' }"
+  >
+    <div class="confirm-dialog">
+      <p>
+        Deseja remover o receituário salvo de
+        <strong>{{ pacienteNome() }}</strong>
+        ? Todos os itens prescritos nesta consulta serão descartados.
+      </p>
+      <div class="confirm-dialog__actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="receituariosService.isSubmitting()"
+          (onClick)="confirmRemoveVisible.set(false)"
+        />
+        <p-button
+          type="button"
+          label="Confirmar Remoção"
+          icon="pi pi-trash"
+          severity="danger"
+          [loading]="receituariosService.isSubmitting()"
+          (onClick)="confirmRemoveReceituario()"
+        />
+      </div>
+    </div>
+  </p-dialog>
+</section>

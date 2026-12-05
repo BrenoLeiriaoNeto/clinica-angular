@@ -1,0 +1,82 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.diagnostico-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+
+  &__locked {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    padding: 0.25rem 0.65rem;
+    border-radius: 9999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--app-status-success);
+    background: color-mix(in srgb, var(--app-status-success) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--app-status-success) 40%, transparent);
+  }
+
+  &__diag-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 210px;
+    gap: $space-md;
+    align-items: start;
+
+    @include respond-down(sm) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__readonly {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: $space-md;
+  }
+
+  &__block {
+    padding: $space-md;
+    border-radius: $radius-md;
+    background: var(--app-surface-subtle);
+    border: 1px solid $surface-border;
+
+    &--highlight {
+      border-left: 4px solid $primary-color;
+    }
+
+    dt {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: $space-xs;
+      font-size: 0.78rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: $text-muted;
+      margin-bottom: $space-xs;
+    }
+
+    dd {
+      margin: 0;
+      color: $text-color;
+      font-size: 0.94rem;
+      line-height: 1.55;
+      white-space: pre-line;
+    }
+  }
+
+  &__cid {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    padding: 0.1rem 0.5rem;
+    border-radius: 9999px;
+    color: $primary-color;
+    background: color-mix(in srgb, var(--app-primary-color) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--app-primary-color) 35%, transparent);
+  }
+}

@@ -58,10 +58,12 @@ export const routes: Routes = [
         canActivate: [roleGuard],
         data: {
           roles: ['MEDICO'],
+          breadcrumb: 'Consultório',
           title: 'Consultas e Receituários',
-          description: 'Emissão de prescrições digitais e análise de solicitações retroativas.',
+          description: 'Anamnese clínica, diagnóstico estruturado e prescrições médicas.',
         },
-        loadComponent: loadPlaceholder,
+        loadChildren: () =>
+          import('./features/consultas/consultas.routes').then((m) => m.consultasRoutes),
       },
       {
         path: 'estoque',
