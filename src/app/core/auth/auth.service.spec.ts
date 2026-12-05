@@ -112,12 +112,10 @@ describe('AuthService', () => {
       loggedProfile = profile;
     });
 
-    httpMock
-      .expectOne(`${environment.supabaseUrl}/auth/v1/token?grant_type=password`)
-      .flush({
-        ...baseAuthResponse,
-        user: { ...baseAuthResponse.user, email: 'paciente@medicore.com' },
-      });
+    httpMock.expectOne(`${environment.supabaseUrl}/auth/v1/token?grant_type=password`).flush({
+      ...baseAuthResponse,
+      user: { ...baseAuthResponse.user, email: 'paciente@medicore.com' },
+    });
 
     httpMock
       .expectOne((req) => req.url === `${environment.supabaseUrl}/rest/v1/perfis`)
@@ -130,7 +128,7 @@ describe('AuthService', () => {
       role: 'PACIENTE',
     });
     expect('document' in (loggedProfile ?? {})).toBe(false);
-    expect(service.homeRouteByRole()).toBe('/portal');
+    expect(service.homeRouteByRole()).toBe('/meu-portal');
   });
 
   it('rejects login when perfil row is missing or role is invalid', () => {
@@ -147,9 +145,7 @@ describe('AuthService', () => {
       .expectOne(`${environment.supabaseUrl}/auth/v1/token?grant_type=password`)
       .flush(baseAuthResponse);
 
-    httpMock
-      .expectOne((req) => req.url === `${environment.supabaseUrl}/rest/v1/perfis`)
-      .flush([]);
+    httpMock.expectOne((req) => req.url === `${environment.supabaseUrl}/rest/v1/perfis`).flush([]);
 
     expect(errorMsg).toContain('Perfil de usuário não encontrado');
     expect(service.isAuthenticated()).toBe(false);
@@ -157,7 +153,7 @@ describe('AuthService', () => {
   });
 
   it.each<[UserRole, string]>([
-    ['PACIENTE', '/portal'],
+    ['PACIENTE', '/meu-portal'],
     ['GERENTE_ESTOQUE', '/estoque'],
     ['RECEPCIONISTA', '/dashboard'],
     ['MEDICO', '/dashboard'],

@@ -1,0 +1,222 @@
+<section class="portal-page">
+  <header class="portal-hero">
+    <div>
+      <h1>{{ greeting() }}</h1>
+      <p>Acompanhe suas consultas, receitas e histórico de saúde em um só lugar.</p>
+    </div>
+
+    <p-button
+      type="button"
+      label="Agendar Nova Consulta"
+      icon="pi pi-calendar-plus"
+      (onClick)="openAgendar()"
+    />
+  </header>
+
+  @if (portalService.error(); as errMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errMsg }}
+      </p-message>
+    </div>
+  }
+
+  @if (portalService.isLoading() && portalService.agendamentos().length === 0) {
+    <div
+      class="surface-card state-box"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-spin pi-spinner"
+        aria-hidden="true"
+      ></i>
+      <p>Preparando seu portal de saúde...</p>
+    </div>
+  } @else {
+    <!-- DESTAQUE: PRÓXIMA CONSULTA -->
+    <section
+      class="surface-card next-card"
+      aria-labelledby="next-consulta-heading"
+    >
+      <div class="next-card__top">
+        <span class="next-card__eyebrow">Próxima Consulta</span>
+        @if (portalService.proximaConsulta(); as next) {
+          <app-status-badge [status]="next.status" />
+        }
+      </div>
+
+      @if (portalService.proximaConsulta(); as next) {
+        <div class="next-card__body">
+          <div class="next-card__info">
+            <h2 id="next-consulta-heading">{{ next.medico?.nome_completo ?? 'Médico' }}</h2>
+            <p class="next-card__spec">
+              {{ next.medico?.especialidade || 'Clínica Médica' }}
+            </p>
+            <p class="next-card__when">
+              <i
+                class="pi pi-calendar"
+                aria-hidden="true"
+              ></i>
+              {{ next.data_hora_inicio | date: "EEEE, dd 'de' MMMM 'às' HH:mm" }}
+            </p>
+
+            @if (next.status === 'REAGENDAMENTO_SOLICITADO' && next.horario_sugerido_paciente) {
+              <p class="next-card__pending">
+                <i
+                  class="pi pi-clock"
+                  aria-hidden="true"
+                ></i>
+                Sugestão enviada para
+                {{ next.horario_sugerido_paciente | date: 'dd/MM/yyyy HH:mm' }} (aguardando
+                recepção).
+              </p>
+            }
+          </div>
+
+          @if (canModifyNext()) {
+            <div class="next-card__actions">
+              <p-button
+                type="button"
+                label="Pedir Reagendamento"
+                icon="pi pi-calendar"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                (onClick)="openAction(next, 'REAGENDAR')"
+              />
+              <p-button
+                type="button"
+                label="Desmarcar"
+                icon="pi pi-times"
+                severity="danger"
+                [text]="true"
+                size="small"
+                (onClick)="openAction(next, 'DESMARCAR')"
+              />
+            </div>
+          }
+        </div>
+      } @else {
+        <div class="next-card__empty">
+          <h2 id="next-consulta-heading">Nenhuma consulta agendada</h2>
+          <p>Escolha um especialista da nossa equipe e reserve seu horário online.</p>
+          <p-button
+            type="button"
+            label="Escolher Médico e Horário"
+            icon="pi pi-arrow-right"
+            size="small"
+            (onClick)="openAgendar()"
+          />
+        </div>
+      }
+    </section>
+
+    <!-- ATALHOS RÁPIDOS -->
+    <div class="portal-shortcuts">
+      <a
+        class="surface-card shortcut-card"
+        routerLink="/minhas-consultas"
+      >
+        <span class="shortcut-card__icon">
+          <i
+            class="pi pi-calendar"
+            aria-hidden="true"
+          ></i>
+        </span>
+        <div>
+          <h3>Minhas Consultas</h3>
+          <p>
+            {{ portalService.proximasConsultas().length }} agendada(s) •
+            {{ portalService.historicoConsultas().length }} no histórico
+          </p>
+        </div>
+        <i
+          class="pi pi-chevron-right shortcut-card__arrow"
+          aria-hidden="true"
+        ></i>
+      </a>
+
+      <a
+        class="surface-card shortcut-card"
+        routerLink="/meus-receituarios"
+      >
+        <span class="shortcut-card__icon">
+          <i
+            class="pi pi-file-edit"
+            aria-hidden="true"
+          ></i>
+        </span>
+        <div>
+          <h3>Meus Receituários</h3>
+          <p>
+            {{ portalService.receituariosStats().ativos }} ativo(s)
+            @if (portalService.receituariosStats().vencidos > 0) {
+              • {{ portalService.receituariosStats().vencidos }} vencido(s)
+            }
+            @if (portalService.receituariosStats().emReemissao > 0) {
+              • {{ portalService.receituariosStats().emReemissao }} em reemissão
+            }
+          </p>
+        </div>
+        <i
+          class="pi pi-chevron-right shortcut-card__arrow"
+          aria-hidden="true"
+        ></i>
+      </a>
+    </div>
+
+    <!-- ANAMNESE EM MODO SOMENTE LEITURA (RECOLHÍVEL) -->
+    @if (authService.currentUser(); as user) {
+      <section class="anamnese-toggle-section">
+        <button
+          type="button"
+          class="surface-card anamnese-toggle-btn"
+          [attr.aria-expanded]="showAnamnese()"
+          (click)="toggleAnamnese()"
+        >
+          <span>
+            <i
+              class="pi pi-heart"
+              aria-hidden="true"
+            ></i>
+            <strong>Minha Ficha de Saúde (Anamnese)</strong>
+            <small>Alergias, tipo sanguíneo e histórico registrado pelos seus médicos</small>
+          </span>
+          <i
+            class="pi"
+            [class.pi-chevron-down]="!showAnamnese()"
+            [class.pi-chevron-up]="showAnamnese()"
+            aria-hidden="true"
+          ></i>
+        </button>
+
+        @if (showAnamnese()) {
+          <app-anamnese-panel
+            [pacienteId]="user.id"
+            [pacienteNome]="user.fullName"
+            [readOnly]="true"
+          />
+        }
+      </section>
+    }
+  }
+</section>
+
+<app-paciente-agendar-dialog
+  [(visible)]="agendarDialogVisible"
+  [medicos]="portalService.medicos()"
+  [especialidades]="portalService.especialidades()"
+/>
+
+<app-paciente-reagendar-cancelar-dialog
+  [(visible)]="actionDialogVisible"
+  [(mode)]="actionDialogMode"
+  [agendamento]="selectedAgendamento()"
+/>

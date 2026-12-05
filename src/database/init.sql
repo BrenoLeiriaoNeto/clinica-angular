@@ -787,6 +787,18 @@ BEGIN
 
   NEW.atualizado_por_id := auth.uid();
 
+  IF TG_OP = 'INSERT' AND public.current_app_role() = 'PACIENTE' THEN
+    IF NEW.paciente_id IS DISTINCT FROM auth.uid() THEN
+      RAISE EXCEPTION 'Pacientes só podem agendar consultas para o próprio perfil.';
+    END IF;
+
+    IF NEW.status IS DISTINCT FROM 'AGENDADO'
+       OR NEW.classificacao_triagem IS NOT NULL
+       OR NEW.notas_triagem IS NOT NULL THEN
+      RAISE EXCEPTION 'Parâmetros internos de agendamento não são permitidos para o perfil Paciente.';
+    END IF;
+  END IF;
+
   IF TG_OP = 'UPDATE' AND public.current_app_role() = 'PACIENTE' THEN
     IF NEW.paciente_id IS DISTINCT FROM OLD.paciente_id
        OR NEW.medico_id IS DISTINCT FROM OLD.medico_id
@@ -1126,6 +1138,44 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.salvar_receituario(UUID, INTEGER, TEXT, JSONB) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.remover_receituario(UUID) TO authenticated;
+
+-- 4.17 RPC segura (LGPD): retorna apenas faixas de horários ocupados de um médico no intervalo
+CREATE OR REPLACE FUNCTION public.listar_horarios_ocupados_medico(
+  p_medico_id UUID,
+  p_data_inicio TIMESTAMPTZ,
+  p_data_fim TIMESTAMPTZ
+)
+RETURNS TABLE (
+  data_hora_inicio TIMESTAMPTZ,
+  data_hora_fim TIMESTAMPTZ
+)
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF auth.uid() IS NULL THEN
+    RAISE EXCEPTION 'Autenticação obrigatória para consultar disponibilidade.';
+  END IF;
+
+  IF p_data_fim <= p_data_inicio OR p_data_fim - p_data_inicio > INTERVAL '7 days' THEN
+    RAISE EXCEPTION 'Intervalo de consulta de disponibilidade inválido.';
+  END IF;
+
+  RETURN QUERY
+  SELECT a.data_hora_inicio, a.data_hora_fim
+  FROM public.agendamentos a
+  WHERE a.medico_id = p_medico_id
+    AND a.status NOT IN ('CANCELADO', 'FALTA_COBRADA')
+    AND a.data_hora_inicio >= p_data_inicio
+    AND a.data_hora_inicio < p_data_fim
+  ORDER BY a.data_hora_inicio ASC;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.listar_horarios_ocupados_medico(UUID, TIMESTAMPTZ, TIMESTAMPTZ)
+  TO authenticated;
 
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO

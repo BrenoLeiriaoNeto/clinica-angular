@@ -1,9 +1,8 @@
 import { Routes } from '@angular/router';
 import { authGuard, guestGuard, roleGuard } from './core/auth/auth.guards';
 import { MainLayout } from './core/layout/main-layout/main-layout';
-
-const loadPlaceholder = () =>
-  import('./core/layout/feature-placeholder/feature-placeholder').then((m) => m.FeaturePlaceholder);
+import { inject } from '@angular/core';
+import { AuthService } from './core/auth/auth.service';
 
 export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'login' },
@@ -14,7 +13,20 @@ export const routes: Routes = [
   },
   {
     path: '',
+    canMatch: [() => inject(AuthService).currentUser()?.role === 'PACIENTE'],
+    canActivate: [authGuard, roleGuard],
+    data: { roles: ['PACIENTE'] },
+    loadComponent: () =>
+      import('./core/layout/patient-layout/patient-layout').then((m) => m.PatientLayout),
+    loadChildren: () =>
+      import('./features/portal-paciente/portal-paciente.routes').then(
+        (m) => m.portalPacienteRoutes,
+      ),
+  },
+  {
+    path: '',
     component: MainLayout,
+    canMatch: [() => inject(AuthService).currentUser()?.role !== 'PACIENTE'],
     canActivate: [authGuard],
     children: [
       {
@@ -104,36 +116,6 @@ export const routes: Routes = [
           import('./features/estoque/pages/auditoria-estoque/auditoria-estoque').then(
             (m) => m.AuditoriaEstoquePage,
           ),
-      },
-      {
-        path: 'portal',
-        canActivate: [roleGuard],
-        data: {
-          roles: ['PACIENTE'],
-          title: 'Portal do Paciente',
-          description: 'Resumo de próximas consultas e receituários ativos.',
-        },
-        loadComponent: loadPlaceholder,
-      },
-      {
-        path: 'minhas-consultas',
-        canActivate: [roleGuard],
-        data: {
-          roles: ['PACIENTE'],
-          title: 'Minhas Consultas',
-          description: 'Acompanhamento de agendamentos e solicitação de reagendamento.',
-        },
-        loadComponent: loadPlaceholder,
-      },
-      {
-        path: 'meus-receituarios',
-        canActivate: [roleGuard],
-        data: {
-          roles: ['PACIENTE'],
-          title: 'Meus Receituários',
-          description: 'Visualização de receitas válidas e solicitação de re-emissão retroativa.',
-        },
-        loadComponent: loadPlaceholder,
       },
     ],
   },

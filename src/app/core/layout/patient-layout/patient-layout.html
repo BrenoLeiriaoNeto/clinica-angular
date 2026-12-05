@@ -1,0 +1,110 @@
+<p-toast position="top-right" />
+
+<div class="patient-shell">
+  <header class="patient-header">
+    <div class="patient-header__inner">
+      <a
+        class="patient-brand"
+        routerLink="/meu-portal"
+        aria-label="MediCore — Início do Portal"
+      >
+        <span
+          class="patient-brand__mark"
+          aria-hidden="true"
+        >
+          <i class="pi pi-heart-fill"></i>
+        </span>
+        <span class="patient-brand__text">
+          <strong>MediCore</strong>
+          <small>Portal do Paciente</small>
+        </span>
+      </a>
+
+      <nav
+        class="patient-nav"
+        aria-label="Navegação do portal do paciente"
+      >
+        @for (item of navItems; track item.route) {
+          <a
+            class="patient-nav__link"
+            [routerLink]="item.route"
+            routerLinkActive="patient-nav__link--active"
+          >
+            <i
+              [class]="item.icon"
+              aria-hidden="true"
+            ></i>
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+
+      <div class="patient-actions">
+        <p-button
+          type="button"
+          [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          size="small"
+          [ariaLabel]="themeService.isDark() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+          (onClick)="onToggleTheme($event)"
+        />
+
+        <div
+          class="patient-user"
+          aria-label="Usuário autenticado"
+        >
+          <span
+            class="patient-user__avatar"
+            aria-hidden="true"
+          >
+            {{ userInitials() }}
+          </span>
+          <span class="patient-user__name">{{ firstName() }}</span>
+        </div>
+
+        <p-button
+          type="button"
+          label="Sair"
+          icon="pi pi-sign-out"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (onClick)="onLogout()"
+        />
+      </div>
+    </div>
+
+    <nav
+      class="patient-mobile-nav"
+      aria-label="Navegação rápida mobile"
+    >
+      @for (item of navItems; track item.route) {
+        <a
+          class="patient-mobile-nav__link"
+          [routerLink]="item.route"
+          routerLinkActive="patient-mobile-nav__link--active"
+        >
+          <i
+            [class]="item.icon"
+            aria-hidden="true"
+          ></i>
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  </header>
+
+  <main
+    id="patient-main-content"
+    class="patient-main"
+    tabindex="-1"
+  >
+    <router-outlet />
+  </main>
+
+  <footer class="patient-footer">
+    <span>MediCore Clínica Médica • Atendimento de segunda a sexta, 08h às 19h</span>
+  </footer>
+</div>
