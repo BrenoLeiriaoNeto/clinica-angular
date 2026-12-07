@@ -15,6 +15,17 @@ describe('ConsultasPage (Integração)', () => {
   let fixture: ComponentFixture<ConsultasPage>;
   let httpMock: HttpTestingController;
 
+  const flushSolicitacoesReemissao = (payload: unknown[] = []): void => {
+    httpMock
+      .match(
+        (r) =>
+          r.url === `${restUrl}/receituarios` &&
+          r.method === 'GET' &&
+          r.params.get('status') === 'eq.REEMISSAO_SOLICITADA',
+      )
+      .forEach((req) => req.flush(payload));
+  };
+
   const restUrl = `${environment.supabaseUrl}/rest/v1`;
 
   const mockMedico: UserProfile = {
@@ -89,6 +100,8 @@ describe('ConsultasPage (Integração)', () => {
       .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
       .flush([mockAgendamento]);
 
+    flushSolicitacoesReemissao();
+
     fixture.detectChanges();
 
     httpMock
@@ -151,6 +164,8 @@ describe('ConsultasPage (Integração)', () => {
       .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
       .flush([{ ...mockAgendamento, status: 'EM_ATENDIMENTO' }]);
 
+    flushSolicitacoesReemissao();
+
     fixture.detectChanges();
 
     expect(el.querySelector('#cons-diagnostico')).toBeTruthy();
@@ -158,13 +173,14 @@ describe('ConsultasPage (Integração)', () => {
 
   it('exibe estado vazio e alerta de erro HTTP quando falha ao carregar agendamentos', () => {
     fixture.detectChanges();
-    httpMock
-      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
-      .flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET').flush([]);
+    flushSolicitacoesReemissao();
     fixture.detectChanges();
 
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.textContent).toContain('Nenhum atendimento ativo ou recente encontrado na sua agenda.');
+    expect(el.textContent).toContain(
+      'Nenhum atendimento ativo ou recente encontrado na sua agenda.',
+    );
 
     const refreshBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
       b.textContent?.includes('Atualizar'),
@@ -173,6 +189,7 @@ describe('ConsultasPage (Integração)', () => {
     httpMock
       .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
       .flush({}, { status: 500, statusText: 'Server Error' });
+    flushSolicitacoesReemissao();
     fixture.detectChanges();
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
@@ -211,6 +228,7 @@ describe('ConsultasPage (Integração)', () => {
     httpMock
       .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
       .flush([mockAgendamento, agPaciente2, agOutroMedico, agCancelado]);
+    flushSolicitacoesReemissao();
     fixture.detectChanges();
 
     const consultaAbertaPac2: Consulta = {
@@ -317,6 +335,7 @@ describe('ConsultasPage (Integração)', () => {
     httpMock
       .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
       .flush([mockAgendamento, agSemCheckin]);
+    flushSolicitacoesReemissao();
     fixture.detectChanges();
 
     // Inicia carregando ag-1 (CONFIRMADO tem prioridade sobre AGENDADO)

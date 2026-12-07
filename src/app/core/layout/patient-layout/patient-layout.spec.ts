@@ -1,10 +1,11 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { AuthService } from '../../auth/auth.service';
 import { UserProfile } from '../../models/auth.model';
 import { ThemeService } from '../../theme/theme.service';
 import { PatientLayout } from './patient-layout';
+import { MessageService } from '@openng/optimus-ui/api';
 
 describe('PatientLayout', () => {
   let fixture: ComponentFixture<PatientLayout>;
@@ -25,6 +26,7 @@ describe('PatientLayout', () => {
       imports: [PatientLayout],
       providers: [
         provideRouter([]),
+        MessageService,
         {
           provide: AuthService,
           useValue: {
@@ -55,11 +57,16 @@ describe('PatientLayout', () => {
     expect(el.textContent).toContain('Lucas');
     expect(el.textContent).toContain('LM');
 
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
     const logoutBtn = Array.from(el.querySelectorAll('button')).find((b) =>
       b.textContent?.includes('Sair'),
     );
+
     expect(logoutBtn).toBeTruthy();
     logoutBtn!.click();
     expect(logoutSpy).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledWith('/login');
   });
 });
