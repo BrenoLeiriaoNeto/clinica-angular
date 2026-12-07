@@ -1,0 +1,283 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [header]="mode() === 'REAGENDAR' ? 'Solicitar Reagendamento' : 'Desmarcar Consulta'"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '36rem', maxWidth: '95vw' }"
+>
+  @if (agendamento(); as ag) {
+    <div class="dialog-summary">
+      <strong>{{ ag.medico?.nome_completo ?? 'Médico' }}</strong>
+      <span>
+        {{ ag.data_hora_inicio | date: 'dd/MM/yyyy • HH:mm' }}
+        @if (ag.medico?.especialidade) {
+          • {{ ag.medico.especialidade }}
+        }
+      </span>
+    </div>
+
+    <div
+      class="action-tabs"
+      role="tablist"
+      aria-label="Escolha o tipo de alteração"
+    >
+      <button
+        type="button"
+        role="tab"
+        id="pac-tab-reag"
+        aria-controls="pac-panel-reag"
+        class="action-tabs__btn"
+        [class.action-tabs__btn--active]="mode() === 'REAGENDAR'"
+        [attr.aria-selected]="mode() === 'REAGENDAR'"
+        (click)="switchMode('REAGENDAR')"
+      >
+        <i
+          class="pi pi-calendar"
+          aria-hidden="true"
+        ></i>
+        Pedir Reagendamento
+      </button>
+
+      <button
+        type="button"
+        role="tab"
+        id="pac-tab-canc"
+        aria-controls="pac-panel-canc"
+        class="action-tabs__btn"
+        [class.action-tabs__btn--active]="mode() === 'DESMARCAR'"
+        [attr.aria-selected]="mode() === 'DESMARCAR'"
+        (click)="switchMode('DESMARCAR')"
+      >
+        <i
+          class="pi pi-times-circle"
+          aria-hidden="true"
+        ></i>
+        Desmarcar
+      </button>
+    </div>
+
+    @if (submitError() || slotsError(); as errMsg) {
+      <div
+        role="alert"
+        aria-live="assertive"
+        class="mb-md"
+      >
+        <p-message
+          severity="error"
+          styleClass="w-full"
+        >
+          {{ errMsg }}
+        </p-message>
+      </div>
+    }
+
+    @if (mode() === 'REAGENDAR') {
+      <form
+        id="pac-panel-reag"
+        role="tabpanel"
+        aria-labelledby="pac-tab-reag"
+        class="dialog-form"
+        (submit)="onSubmitReagendar($event)"
+        novalidate
+      >
+        <div class="dialog-form__field">
+          <label for="pac-reag-data">Nova Data Sugerida (segunda a sexta)</label>
+          <p-datepicker
+            inputId="pac-reag-data"
+            dateFormat="dd/mm/yy"
+            placeholder="dd/mm/aaaa"
+            [minDate]="minDate()"
+            [disabledDays]="disabledWeekDays"
+            [showIcon]="true"
+            [readonlyInput]="true"
+            appendTo="body"
+            class="w-full"
+            inputStyleClass="w-full"
+            [pt]="{
+              pcInputText: {
+                root: {
+                  'aria-invalid': reagendarForm.data().touched() && reagendarForm.data().invalid(),
+                  'aria-describedby':
+                    reagendarForm.data().touched() && reagendarForm.data().invalid()
+                      ? 'pac-reag-data-err'
+                      : null,
+                },
+              },
+            }"
+            (onSelect)="onDateSelect($event)"
+          />
+          @if (reagendarForm.data().touched() && reagendarForm.data().invalid()) {
+            <span
+              id="pac-reag-data-err"
+              class="dialog-form__error"
+            >
+              {{ reagendarForm.data().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <span class="field-caption">Horário Sugerido</span>
+          @if (isLoadingSlots()) {
+            <span class="dialog-form__hint">Consultando agenda do médico...</span>
+          } @else if (slotsError()) {
+            <span class="dialog-form__hint">
+              Erro ao carregar horários. Tente novamente mais tarde.
+            </span>
+          } @else if (availableSlots().length === 0) {
+            <span class="dialog-form__hint">Nenhum horário livre disponível nesta data.</span>
+          } @else {
+            <div class="slot-chips">
+              @for (slot of availableSlots(); track slot.horaInicio) {
+                <button
+                  type="button"
+                  class="slot-chip"
+                  [class.slot-chip--selected]="reagendarModel().hora_inicio === slot.horaInicio"
+                  [attr.aria-pressed]="reagendarModel().hora_inicio === slot.horaInicio"
+                  (click)="selectTime(slot.horaInicio)"
+                >
+                  {{ slot.horaInicio }}
+                </button>
+              }
+            </div>
+          }
+          @if (reagendarForm.hora_inicio().touched() && reagendarForm.hora_inicio().invalid()) {
+            <span
+              role="alert"
+              class="dialog-form__error"
+            >
+              {{ reagendarForm.hora_inicio().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="pac-reag-motivo">Motivo do Reagendamento *</label>
+          <textarea
+            id="pac-reag-motivo"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="reagendarForm.motivo_alteracao"
+            [attr.aria-invalid]="
+              reagendarForm.motivo_alteracao().touched() &&
+              reagendarForm.motivo_alteracao().invalid()
+            "
+            [attr.aria-describedby]="
+              reagendarForm.motivo_alteracao().touched() &&
+              reagendarForm.motivo_alteracao().invalid()
+                ? 'pac-reag-motivo-err'
+                : null
+            "
+            placeholder="Ex: Imprevisto no trabalho, prefiro passar para a tarde..."
+          ></textarea>
+          @if (
+            reagendarForm.motivo_alteracao().touched() && reagendarForm.motivo_alteracao().invalid()
+          ) {
+            <span
+              id="pac-reag-motivo-err"
+              class="dialog-form__error"
+            >
+              {{ reagendarForm.motivo_alteracao().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__actions">
+          <p-button
+            type="button"
+            label="Fechar"
+            severity="secondary"
+            [text]="true"
+            [disabled]="portalService.isSubmitting()"
+            (onClick)="visible.set(false)"
+          />
+          <p-button
+            type="submit"
+            label="Enviar Solicitação"
+            icon="pi pi-send"
+            [loading]="portalService.isSubmitting()"
+            [disabled]="portalService.isSubmitting()"
+          />
+        </div>
+      </form>
+    } @else {
+      <form
+        id="pac-panel-canc"
+        role="tabpanel"
+        aria-labelledby="pac-tab-canc"
+        class="dialog-form"
+        (submit)="onSubmitCancelar($event)"
+        novalidate
+      >
+        @if (willChargeFee()) {
+          <p-message
+            severity="warn"
+            styleClass="w-full"
+          >
+            Esta consulta ocorre em menos de 2 horas. Ao desmarcar agora, o registro será marcado
+            como
+            <strong>Falta Cobrada</strong>
+            conforme a política da clínica.
+          </p-message>
+        } @else {
+          <p-message
+            severity="info"
+            styleClass="w-full"
+          >
+            Cancelamentos com mais de 2 horas de antecedência são gratuitos e liberam o horário na
+            hora.
+          </p-message>
+        }
+
+        <div class="dialog-form__field">
+          <label for="pac-canc-motivo">Motivo do Cancelamento *</label>
+          <textarea
+            id="pac-canc-motivo"
+            class="dialog-form__textarea"
+            rows="3"
+            [formField]="cancelarForm.motivo_alteracao"
+            [attr.aria-invalid]="
+              cancelarForm.motivo_alteracao().touched() && cancelarForm.motivo_alteracao().invalid()
+            "
+            [attr.aria-describedby]="
+              cancelarForm.motivo_alteracao().touched() && cancelarForm.motivo_alteracao().invalid()
+                ? 'pac-canc-motivo-err'
+                : null
+            "
+            placeholder="Conte rapidamente o motivo da desmarcação..."
+          ></textarea>
+          @if (
+            cancelarForm.motivo_alteracao().touched() && cancelarForm.motivo_alteracao().invalid()
+          ) {
+            <span
+              id="pac-canc-motivo-err"
+              class="dialog-form__error"
+            >
+              {{ cancelarForm.motivo_alteracao().errors()[0]?.message }}
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__actions">
+          <p-button
+            type="button"
+            label="Voltar"
+            severity="secondary"
+            [text]="true"
+            [disabled]="portalService.isSubmitting()"
+            (onClick)="visible.set(false)"
+          />
+          <p-button
+            type="submit"
+            [label]="willChargeFee() ? 'Confirmar Falta Cobrada' : 'Confirmar Cancelamento'"
+            icon="pi pi-times"
+            severity="danger"
+            [loading]="portalService.isSubmitting()"
+            [disabled]="portalService.isSubmitting()"
+          />
+        </div>
+      </form>
+    }
+  }
+</p-dialog>

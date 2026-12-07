@@ -18,3 +18,11 @@ export const CONSULTA_SELECT =
 
 export const RECEITUARIO_SELECT =
   '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento),itens:receituario_itens(id,receituario_id,medicamento_id,medicamento_nome,dosagem,frequencia,duracao_dias,instrucoes,medicamento:medicamentos(id,codigo_sku,nome,principio_ativo,unidade_medida,quantidade_atual,status,ativo))';
+
+export const PORTAL_RECEITUARIO_RESUMO_SELECT = 'id,consulta_id,emitido_em,validade_ate,status';
+
+export const PORTAL_RECEITUARIO_DETALHE_SELECT =
+  '*,medico:perfis!medico_id(id,nome_completo,especialidade,documento),consulta:consultas!consulta_id(id,diagnostico,cid_codigo,finalizada_em),itens:receituario_itens(id,receituario_id,medicamento_id,medicamento_nome,dosagem,frequencia,duracao_dias,instrucoes)';
+
+export const RECEITUARIO_REEMISSAO_SELECT =
+  '*,paciente:perfis!paciente_id(id,nome_completo,documento),medico:perfis!medico_id(id,nome_completo,especialidade,documento),consulta:consultas!consulta_id(id,diagnostico,cid_codigo,finalizada_em),itens:receituario_itens(id,receituario_id,medicamento_id,medicamento_nome,dosagem,frequencia,duracao_dias,instrucoes)';

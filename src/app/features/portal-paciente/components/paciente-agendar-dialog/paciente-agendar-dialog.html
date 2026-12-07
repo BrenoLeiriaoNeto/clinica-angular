@@ -1,0 +1,265 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  header="Agendar Nova Consulta"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '44rem', maxWidth: '95vw' }"
+>
+  <form
+    class="dialog-form"
+    (submit)="onSubmit($event)"
+    novalidate
+  >
+    @if (submitError() || slotsError(); as errMsg) {
+      <div
+        role="alert"
+        aria-live="assertive"
+      >
+        <p-message
+          severity="error"
+          styleClass="w-full"
+        >
+          {{ errMsg }}
+        </p-message>
+      </div>
+    }
+
+    <!-- PASSO 1: VITRINE DE MÉDICOS -->
+    <div class="portal-step">
+      <span class="portal-step__label">1. Escolha o profissional</span>
+
+      <div class="dialog-form__row">
+        <div class="dialog-form__field">
+          <label for="pac-search-med">Buscar por nome</label>
+          <input
+            pInputText
+            id="pac-search-med"
+            type="search"
+            [value]="searchMedico()"
+            (input)="onSearchInput($event)"
+            placeholder="Ex: Dra. Beatriz, Cardiologia..."
+          />
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="pac-filter-esp">Especialidade</label>
+          <select
+            id="pac-filter-esp"
+            class="dialog-form__select"
+            [value]="selectedEspecialidade()"
+            (change)="onEspecialidadeChange($event)"
+          >
+            <option value="">Todas as especialidades</option>
+            @for (esp of especialidades(); track esp) {
+              <option
+                [value]="esp"
+                [selected]="esp === selectedEspecialidade()"
+              >
+                {{ esp }}
+              </option>
+            }
+          </select>
+        </div>
+      </div>
+
+      @if (filteredMedicos().length === 0) {
+        <p class="portal-empty-hint">Nenhum médico encontrado com os filtros aplicados.</p>
+      } @else {
+        <div
+          class="doctor-picker"
+          role="radiogroup"
+          aria-label="Profissionais disponíveis"
+          [attr.aria-describedby]="
+            agendarForm.medico_id().touched() && agendarForm.medico_id().invalid()
+              ? 'pac-med-err'
+              : null
+          "
+        >
+          @for (med of filteredMedicos(); track med.id) {
+            <button
+              type="button"
+              role="radio"
+              class="doctor-option"
+              [class.doctor-option--selected]="formModel().medico_id === med.id"
+              [attr.aria-checked]="formModel().medico_id === med.id"
+              (click)="selectMedico(med.id)"
+            >
+              <strong>{{ med.nome_completo }}</strong>
+              <span>{{ med.especialidade || 'Clínica Geral' }}</span>
+              @if (med.documento) {
+                <small>{{ med.documento }}</small>
+              }
+            </button>
+          }
+        </div>
+      }
+
+      @if (agendarForm.medico_id().touched() && agendarForm.medico_id().invalid()) {
+        <span
+          id="pac-med-err"
+          role="alert"
+          class="dialog-form__error"
+        >
+          {{ agendarForm.medico_id().errors()[0]?.message }}
+        </span>
+      }
+    </div>
+
+    <!-- PASSO 2: DATA E HORÁRIOS LIVRES -->
+    <div class="portal-step">
+      <span class="portal-step__label">2. Escolha o dia e o horário livre</span>
+
+      <div class="dialog-form__field">
+        <label for="pac-ag-data">Data (segunda a sexta)</label>
+        <p-datepicker
+          inputId="pac-ag-data"
+          dateFormat="dd/mm/yy"
+          placeholder="dd/mm/aaaa"
+          [minDate]="minDate()"
+          [disabledDays]="disabledWeekDays"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          appendTo="body"
+          class="w-full"
+          inputStyleClass="w-full"
+          [pt]="{
+            pcInputText: {
+              root: {
+                'aria-invalid': agendarForm.data().touched() && agendarForm.data().invalid(),
+                'aria-describedby':
+                  agendarForm.data().touched() && agendarForm.data().invalid()
+                    ? 'pac-ag-data-err'
+                    : null,
+              },
+            },
+          }"
+          (onSelect)="onDateSelect($event)"
+        />
+        @if (agendarForm.data().touched() && agendarForm.data().invalid()) {
+          <span
+            id="pac-ag-data-err"
+            class="dialog-form__error"
+          >
+            {{ agendarForm.data().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      @if (isLoadingSlots()) {
+        <p
+          class="portal-empty-hint"
+          role="status"
+          aria-live="polite"
+        >
+          <i
+            class="pi pi-spin pi-spinner"
+            aria-hidden="true"
+          ></i>
+          Buscando horários disponíveis...
+        </p>
+      } @else if (slotsError()) {
+        <p class="portal-empty-hint">
+          Não foi possível verificar a agenda agora. Tente outra data ou profissional.
+        </p>
+      } @else if (availableSlots().length === 0) {
+        <p class="portal-empty-hint">
+          Sem horários livres nesta data (lembrete: agendamentos exigem 2 horas de antecedência).
+        </p>
+      } @else {
+        @if (morningSlots().length > 0) {
+          <div class="slot-group">
+            <span class="slot-group__title">Manhã</span>
+            <div class="slot-chips">
+              @for (slot of morningSlots(); track slot.horaInicio) {
+                <button
+                  type="button"
+                  class="slot-chip"
+                  [class.slot-chip--selected]="formModel().hora_inicio === slot.horaInicio"
+                  [attr.aria-pressed]="formModel().hora_inicio === slot.horaInicio"
+                  (click)="selectTime(slot.horaInicio)"
+                >
+                  {{ slot.horaInicio }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+
+        @if (afternoonSlots().length > 0) {
+          <div class="slot-group">
+            <span class="slot-group__title">Tarde</span>
+            <div class="slot-chips">
+              @for (slot of afternoonSlots(); track slot.horaInicio) {
+                <button
+                  type="button"
+                  class="slot-chip"
+                  [class.slot-chip--selected]="formModel().hora_inicio === slot.horaInicio"
+                  [attr.aria-pressed]="formModel().hora_inicio === slot.horaInicio"
+                  (click)="selectTime(slot.horaInicio)"
+                >
+                  {{ slot.horaInicio }}
+                </button>
+              }
+            </div>
+          </div>
+        }
+      }
+
+      @if (agendarForm.hora_inicio().touched() && agendarForm.hora_inicio().invalid()) {
+        <span
+          id="pac-hora-err"
+          role="alert"
+          class="dialog-form__error"
+        >
+          {{ agendarForm.hora_inicio().errors()[0]?.message }}
+        </span>
+      }
+    </div>
+
+    <div class="dialog-form__field">
+      <label for="pac-ag-obs">Motivo ou observação (opcional)</label>
+      <textarea
+        id="pac-ag-obs"
+        class="dialog-form__textarea"
+        rows="2"
+        [formField]="agendarForm.observacoes"
+        [attr.aria-invalid]="
+          agendarForm.observacoes().touched() && agendarForm.observacoes().invalid()
+        "
+        [attr.aria-describedby]="
+          agendarForm.observacoes().touched() && agendarForm.observacoes().invalid()
+            ? 'pac-ag-obs-err'
+            : null
+        "
+        placeholder="Ex: Consulta de rotina, apresentar exames de sangue..."
+      ></textarea>
+      @if (agendarForm.observacoes().touched() && agendarForm.observacoes().invalid()) {
+        <span
+          id="pac-ag-obs-err"
+          class="dialog-form__error"
+        >
+          {{ agendarForm.observacoes().errors()[0]?.message }}
+        </span>
+      }
+    </div>
+
+    <div class="dialog-form__actions">
+      <p-button
+        type="button"
+        label="Cancelar"
+        severity="secondary"
+        [text]="true"
+        [disabled]="portalService.isSubmitting()"
+        (onClick)="visible.set(false)"
+      />
+      <p-button
+        type="submit"
+        label="Confirmar Agendamento"
+        icon="pi pi-check"
+        [loading]="portalService.isSubmitting()"
+        [disabled]="portalService.isSubmitting()"
+      />
+    </div>
+  </form>
+</p-dialog>

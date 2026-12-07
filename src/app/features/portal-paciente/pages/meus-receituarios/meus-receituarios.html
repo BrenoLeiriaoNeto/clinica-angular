@@ -1,0 +1,263 @@
+<section class="rx-portal">
+  <header class="rx-portal__header">
+    <div>
+      <h1>Meus Receituários</h1>
+      <p>Consulte a posologia das suas prescrições e solicite reemissão de receitas vencidas.</p>
+    </div>
+
+    <p-button
+      type="button"
+      label="Atualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      [loading]="portalService.isLoading()"
+      (onClick)="reload()"
+    />
+  </header>
+
+  @if (portalService.error(); as errMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errMsg }}
+      </p-message>
+    </div>
+  }
+
+  <div
+    class="filter-pills"
+    role="group"
+    aria-label="Filtrar receituários por situação"
+  >
+    <button
+      type="button"
+      class="filter-pills__btn"
+      [class.filter-pills__btn--active]="activeFilter() === 'TODAS'"
+      [attr.aria-pressed]="activeFilter() === 'TODAS'"
+      (click)="activeFilter.set('TODAS')"
+    >
+      Todas ({{ counts().todas }})
+    </button>
+    <button
+      type="button"
+      class="filter-pills__btn"
+      [class.filter-pills__btn--active]="activeFilter() === 'VALIDAS'"
+      [attr.aria-pressed]="activeFilter() === 'VALIDAS'"
+      (click)="activeFilter.set('VALIDAS')"
+    >
+      Válidas ({{ counts().validas }})
+    </button>
+    <button
+      type="button"
+      class="filter-pills__btn"
+      [class.filter-pills__btn--active]="activeFilter() === 'VENCIDAS'"
+      [attr.aria-pressed]="activeFilter() === 'VENCIDAS'"
+      (click)="activeFilter.set('VENCIDAS')"
+    >
+      Vencidas ({{ counts().vencidas }})
+    </button>
+    <button
+      type="button"
+      class="filter-pills__btn"
+      [class.filter-pills__btn--active]="activeFilter() === 'PENDENTES'"
+      [attr.aria-pressed]="activeFilter() === 'PENDENTES'"
+      (click)="activeFilter.set('PENDENTES')"
+    >
+      Em Reemissão ({{ counts().pendentes }})
+    </button>
+  </div>
+
+  @if (portalService.isLoading() && items().length === 0) {
+    <div
+      class="surface-card state-box"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-spin pi-spinner"
+        aria-hidden="true"
+      ></i>
+      <p>Carregando seus receituários...</p>
+    </div>
+  } @else if (filteredItems().length === 0) {
+    <div class="surface-card state-box">
+      <i
+        class="pi pi-file-edit"
+        aria-hidden="true"
+      ></i>
+      <p>Nenhum receituário encontrado neste filtro.</p>
+    </div>
+  } @else {
+    <div class="rx-cards">
+      @for (entry of filteredItems(); track entry.receituario.id) {
+        @let rec = entry.receituario;
+        <article
+          class="surface-card rx-card"
+          [class.rx-card--expired]="entry.effectiveStatus === 'VENCIDO'"
+        >
+          <div class="rx-card__top">
+            <div>
+              <h2>{{ rec.medico?.nome_completo ?? 'Médico prescritor' }}</h2>
+              <span class="rx-card__subtitle">
+                {{ rec.medico?.especialidade || 'Clínica Médica' }}
+                @if (rec.medico?.documento) {
+                  • {{ rec.medico.documento }}
+                }
+              </span>
+            </div>
+            <app-status-badge [status]="entry.effectiveStatus" />
+          </div>
+
+          <div class="rx-card__dates">
+            <span>
+              <i
+                class="pi pi-calendar"
+                aria-hidden="true"
+              ></i>
+              Emitida em {{ rec.emitido_em | date: 'dd/MM/yyyy' }}
+            </span>
+            <span>
+              <i
+                class="pi pi-clock"
+                aria-hidden="true"
+              ></i>
+              Validade até {{ rec.validade_ate | date: 'dd/MM/yyyy' }}
+            </span>
+            @if (rec.liberado_retroativamente_em) {
+              <span class="rx-card__reissued">
+                <i
+                  class="pi pi-check-circle"
+                  aria-hidden="true"
+                ></i>
+                Reemitida em {{ rec.liberado_retroativamente_em | date: 'dd/MM/yyyy' }}
+              </span>
+            }
+          </div>
+
+          @if (rec.consulta?.diagnostico) {
+            <p class="rx-card__diag">
+              <strong>Consulta vinculada:</strong>
+              @if (rec.consulta.cid_codigo) {
+                [{{ rec.consulta.cid_codigo }}]
+              }
+              {{ rec.consulta.diagnostico }}
+            </p>
+          }
+
+          @if (rec.itens && rec.itens.length > 0) {
+            <ol class="rx-meds">
+              @for (item of rec.itens; track item.id) {
+                <li class="rx-meds__item">
+                  <div class="rx-meds__head">
+                    <strong>{{ item.medicamento_nome }}</strong>
+                    <span class="rx-meds__origin">
+                      {{ item.medicamento_id ? 'Clínica' : 'Farmácia Externa' }}
+                    </span>
+                  </div>
+                  <p class="rx-meds__posology">
+                    {{ item.dosagem }} • {{ item.frequencia }} • por {{ item.duracao_dias }}
+                    {{ item.duracao_dias === 1 ? 'dia' : 'dias' }}
+                  </p>
+                  @if (item.instrucoes) {
+                    <p class="rx-meds__notes">{{ item.instrucoes }}</p>
+                  }
+                </li>
+              }
+            </ol>
+          }
+
+          @if (rec.observacoes_gerais) {
+            <p class="rx-card__general">
+              <strong>Orientações gerais:</strong>
+              {{ rec.observacoes_gerais }}
+            </p>
+          }
+
+          @if (entry.effectiveStatus === 'VENCIDO') {
+            <div
+              class="rx-notice rx-notice--locked"
+              role="status"
+            >
+              <i
+                class="pi pi-lock"
+                aria-hidden="true"
+              ></i>
+              <div>
+                <strong>Receita com validade expirada</strong>
+                <p>
+                  A emissão de cópia fica bloqueada após o vencimento. Solicite ao médico uma
+                  reemissão retroativa caso ainda precise do medicamento.
+                </p>
+              </div>
+              <p-button
+                type="button"
+                label="Solicitar Reemissão"
+                icon="pi pi-refresh"
+                size="small"
+                (onClick)="openRenewalDialog(rec)"
+              />
+            </div>
+          } @else if (entry.effectiveStatus === 'REEMISSAO_SOLICITADA') {
+            <div
+              class="rx-notice rx-notice--pending"
+              role="status"
+            >
+              <i
+                class="pi pi-hourglass"
+                aria-hidden="true"
+              ></i>
+              <div>
+                <strong>Reemissão em análise pelo médico</strong>
+                @if (rec.motivo_solicitacao_paciente) {
+                  <p>Seu motivo: {{ rec.motivo_solicitacao_paciente }}</p>
+                }
+              </div>
+            </div>
+          } @else if (entry.effectiveStatus === 'RECUSADO') {
+            <div
+              class="rx-notice rx-notice--locked"
+              role="status"
+            >
+              <i
+                class="pi pi-ban"
+                aria-hidden="true"
+              ></i>
+              <div>
+                <strong>Reemissão não autorizada pelo médico</strong>
+                @if (rec.justificativa_medico) {
+                  <p>Parecer médico: {{ rec.justificativa_medico }}</p>
+                }
+              </div>
+            </div>
+          } @else if (rec.justificativa_medico) {
+            <div
+              class="rx-notice rx-notice--ok"
+              role="status"
+            >
+              <i
+                class="pi pi-check-circle"
+                aria-hidden="true"
+              ></i>
+              <div>
+                <strong>Reemissão aprovada</strong>
+                <p>{{ rec.justificativa_medico }}</p>
+              </div>
+            </div>
+          }
+        </article>
+      }
+    </div>
+  }
+</section>
+
+<app-solicitar-reemissao-dialog
+  [(visible)]="renewalDialogVisible"
+  [receituario]="selectedForRenewal()"
+/>

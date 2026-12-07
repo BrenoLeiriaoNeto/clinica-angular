@@ -1,0 +1,95 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  header="Solicitar Reemissão de Receituário"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '34rem', maxWidth: '95vw' }"
+>
+  @if (receituario(); as rec) {
+    <div class="reemissao-summary">
+      <strong>{{ rec.medico?.nome_completo ?? 'Médico prescritor' }}</strong>
+      <span>
+        Emitida em {{ rec.emitido_em | date: 'dd/MM/yyyy' }} • Vencida em
+        {{ rec.validade_ate | date: 'dd/MM/yyyy' }}
+      </span>
+      @if (rec.itens && rec.itens.length > 0) {
+        <ul class="reemissao-summary__meds">
+          @for (item of rec.itens; track item.id) {
+            <li>{{ item.medicamento_nome }} — {{ item.dosagem }}</li>
+          }
+        </ul>
+      }
+    </div>
+
+    <form
+      class="dialog-form"
+      (submit)="onSubmit($event)"
+      novalidate
+    >
+      @if (submitError()) {
+        <div
+          role="alert"
+          aria-live="assertive"
+        >
+          <p-message
+            severity="error"
+            styleClass="w-full"
+          >
+            {{ submitError()! }}
+          </p-message>
+        </div>
+      }
+
+      <div class="dialog-form__field">
+        <label for="reem-motivo">Motivo da solicitação *</label>
+        <textarea
+          id="reem-motivo"
+          class="dialog-form__textarea"
+          rows="4"
+          [formField]="reemissaoForm.motivo"
+          [attr.aria-invalid]="reemissaoForm.motivo().touched() && reemissaoForm.motivo().invalid()"
+          [attr.aria-describedby]="
+            reemissaoForm.motivo().touched() && reemissaoForm.motivo().invalid()
+              ? 'reem-motivo-err'
+              : 'reem-motivo-hint'
+          "
+          placeholder="Ex: Uso contínuo de Losartana, minha medicação está acabando e meu retorno é apenas no próximo mês..."
+        ></textarea>
+        @if (reemissaoForm.motivo().touched() && reemissaoForm.motivo().invalid()) {
+          <span
+            id="reem-motivo-err"
+            class="dialog-form__error"
+          >
+            {{ reemissaoForm.motivo().errors()[0]?.message }}
+          </span>
+        } @else {
+          <span
+            id="reem-motivo-hint"
+            class="dialog-form__hint"
+          >
+            A reemissão depende da avaliação e aprovação do médico responsável.
+          </span>
+        }
+      </div>
+
+      <div class="dialog-form__actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="portalService.isSubmitting()"
+          (onClick)="visible.set(false)"
+        />
+        <p-button
+          type="submit"
+          label="Enviar ao Médico"
+          icon="pi pi-send"
+          [loading]="portalService.isSubmitting()"
+          [disabled]="portalService.isSubmitting()"
+        />
+      </div>
+    </form>
+  }
+</p-dialog>

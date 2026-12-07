@@ -28,6 +28,8 @@ import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { RouterLink } from '@angular/router';
 import { ReceituarioPanel } from '../../components/receituario-panel/receituario-panel';
+import { ReceituariosService } from '../../services/receituarios.service';
+import { ReemissoesMedicoPanel } from '../../components/reemissoes-medico-panel/reemissoes-medico-panel';
 
 export type ConsultaWorkspaceTab = 'DIAGNOSTICO' | 'ANAMNESE' | 'RECEITUARIO' | 'HISTORICO';
 
@@ -43,6 +45,7 @@ export type ConsultaWorkspaceTab = 'DIAGNOSTICO' | 'ANAMNESE' | 'RECEITUARIO' | 
     Message,
     PageHeader,
     ReceituarioPanel,
+    ReemissoesMedicoPanel,
   ],
   selector: 'app-consultas-page',
   styleUrl: './consultas.scss',
@@ -55,6 +58,7 @@ export class ConsultasPage implements OnInit {
   protected readonly agendamentosService = inject(AgendamentosService);
   protected readonly consultasService = inject(ConsultasService);
   protected readonly anamneseService = inject(AnamneseService);
+  protected readonly receituariosService = inject(ReceituariosService);
 
   readonly agendamentoId = input<string | undefined>(undefined);
 
@@ -63,6 +67,7 @@ export class ConsultasPage implements OnInit {
   protected readonly visitedTabs = signal<ReadonlySet<ConsultaWorkspaceTab>>(
     new Set(['DIAGNOSTICO']),
   );
+  protected readonly workspaceView = signal<'CONSULTORIO' | 'REEMISSOES'>('CONSULTORIO');
 
   protected readonly meusAtendimentos = computed(() => {
     const myId = this.authService.currentUser()?.id;
@@ -86,6 +91,10 @@ export class ConsultasPage implements OnInit {
 
     return this.consultasService.historicoPaciente().filter((c) => c.id !== currentId);
   });
+
+  protected readonly pendingRenewalsCount = computed(
+    () => this.receituariosService.solicitacoesReemissao().length,
+  );
 
   protected readonly selectedAgendamentoId = linkedSignal<
     { queryId: string | undefined; list: Agendamento[] },
@@ -202,6 +211,14 @@ export class ConsultasPage implements OnInit {
       .loadAgendamentos()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({ error: () => undefined });
+
+    const myId = this.authService.currentUser()?.id;
+    if (myId) {
+      this.receituariosService
+        .loadSolicitacoesReemissaoMedico(myId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({ error: () => undefined });
+    }
   }
 
   protected selectAgendamento(agendamentoId: string): void {

@@ -1,0 +1,130 @@
+@use "variables" as *;
+
+.portal-step {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+
+  &__label {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: $primary-color;
+  }
+}
+
+.doctor-picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: $space-xs;
+}
+
+.doctor-option {
+  padding: 0.65rem 0.75rem;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  color: $text-color;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+
+  &:hover {
+    border-color: $primary-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+
+  &--selected {
+    border-color: $primary-color;
+    background: color-mix(in srgb, var(--app-primary-color) 12%, var(--app-surface-card));
+  }
+
+  strong {
+    font-size: 0.86rem;
+  }
+
+  span {
+    font-size: 0.78rem;
+    color: $text-muted;
+  }
+
+  small {
+    font-size: 0.72rem;
+    color: $text-muted;
+  }
+}
+
+.slot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+
+  &__title {
+    font-size: 0.76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: $text-muted;
+  }
+}
+
+.slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.slot-chip {
+  padding: 0.4rem 0.75rem;
+  border-radius: 9999px;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  color: $text-color;
+  font-family: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    color 0.15s ease;
+
+  &:hover {
+    border-color: $primary-color;
+    color: $primary-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+
+  &--selected {
+    background: $primary-color;
+    border-color: $primary-color;
+    color: #fff;
+
+    &:hover {
+      color: #fff;
+    }
+  }
+}
+
+.portal-empty-hint {
+  margin: 0;
+  font-size: 0.84rem;
+  color: $text-muted;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}

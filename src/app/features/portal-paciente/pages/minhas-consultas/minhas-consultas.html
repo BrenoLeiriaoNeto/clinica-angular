@@ -1,0 +1,228 @@
+<section class="consultas-portal">
+  <header class="consultas-portal__header">
+    <div>
+      <h1>Minhas Consultas</h1>
+      <p>Gerencie seus horários futuros ou consulte o diagnóstico de atendimentos anteriores.</p>
+    </div>
+
+    <p-button
+      type="button"
+      label="Agendar Nova Consulta"
+      icon="pi pi-calendar-plus"
+      (onClick)="agendarDialogVisible.set(true)"
+    />
+  </header>
+
+  @if (portalService.error(); as errMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errMsg }}
+      </p-message>
+    </div>
+  }
+
+  <div
+    class="portal-tabs"
+    role="tablist"
+    aria-label="Filtrar consultas"
+  >
+    <button
+      type="button"
+      role="tab"
+      id="tab-proximas"
+      aria-controls="panel-proximas"
+      class="portal-tabs__btn"
+      [class.portal-tabs__btn--active]="activeTab() === 'PROXIMAS'"
+      [attr.aria-selected]="activeTab() === 'PROXIMAS'"
+      (click)="activeTab.set('PROXIMAS')"
+    >
+      Próximas ({{ portalService.proximasConsultas().length }})
+    </button>
+
+    <button
+      type="button"
+      role="tab"
+      id="tab-historico"
+      aria-controls="panel-historico"
+      class="portal-tabs__btn"
+      [class.portal-tabs__btn--active]="activeTab() === 'HISTORICO'"
+      [attr.aria-selected]="activeTab() === 'HISTORICO'"
+      (click)="activeTab.set('HISTORICO')"
+    >
+      Histórico Clínico ({{ portalService.historicoConsultas().length }})
+    </button>
+  </div>
+
+  @if (portalService.isLoading() && portalService.agendamentos().length === 0) {
+    <div
+      class="surface-card state-box"
+      role="status"
+      aria-live="polite"
+    >
+      <i
+        class="pi pi-spin pi-spinner"
+        aria-hidden="true"
+      ></i>
+      <p>Carregando suas consultas...</p>
+    </div>
+  } @else if (activeTab() === 'PROXIMAS') {
+    <div
+      id="panel-proximas"
+      role="tabpanel"
+      aria-labelledby="tab-proximas"
+      class="cards-stack"
+    >
+      @if (portalService.proximasConsultas().length === 0) {
+        <div class="surface-card state-box">
+          <i
+            class="pi pi-calendar"
+            aria-hidden="true"
+          ></i>
+          <p>Você não tem consultas agendadas no momento.</p>
+          <p-button
+            type="button"
+            label="Agendar Agora"
+            icon="pi pi-plus"
+            size="small"
+            (onClick)="agendarDialogVisible.set(true)"
+          />
+        </div>
+      } @else {
+        @for (ag of portalService.proximasConsultas(); track ag.id) {
+          <article class="surface-card visit-card">
+            <div class="visit-card__top">
+              <div>
+                <h2>{{ ag.medico?.nome_completo ?? 'Médico' }}</h2>
+                <span class="visit-card__spec">
+                  {{ ag.medico?.especialidade || 'Clínica Médica' }}
+                </span>
+              </div>
+              <app-status-badge [status]="ag.status" />
+            </div>
+
+            <p class="visit-card__time">
+              <i
+                class="pi pi-clock"
+                aria-hidden="true"
+              ></i>
+              {{ ag.data_hora_inicio | date: 'dd/MM/yyyy • HH:mm' }} –
+              {{ ag.data_hora_fim | date: 'HH:mm' }}
+            </p>
+
+            @if (ag.status === 'REAGENDAMENTO_SOLICITADO' && ag.horario_sugerido_paciente) {
+              <p class="visit-card__note">
+                <strong>Reagendamento solicitado para:</strong>
+                {{ ag.horario_sugerido_paciente | date: 'dd/MM/yyyy HH:mm' }}
+                @if (ag.motivo_alteracao) {
+                  — {{ ag.motivo_alteracao }}
+                }
+              </p>
+            } @else if (ag.observacoes) {
+              <p class="visit-card__note">
+                <strong>Observação:</strong>
+                {{ ag.observacoes }}
+              </p>
+            }
+
+            @if (canModify(ag)) {
+              <div class="visit-card__actions">
+                <p-button
+                  type="button"
+                  label="Pedir Reagendamento"
+                  icon="pi pi-calendar"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  (onClick)="openAction(ag, 'REAGENDAR')"
+                />
+                <p-button
+                  type="button"
+                  label="Desmarcar"
+                  icon="pi pi-times"
+                  severity="danger"
+                  [text]="true"
+                  size="small"
+                  (onClick)="openAction(ag, 'DESMARCAR')"
+                />
+              </div>
+            }
+          </article>
+        }
+      }
+    </div>
+  } @else {
+    <div
+      id="panel-historico"
+      role="tabpanel"
+      aria-labelledby="tab-historico"
+      class="cards-stack"
+    >
+      @if (portalService.historicoConsultas().length === 0) {
+        <div class="surface-card state-box">
+          <i
+            class="pi pi-history"
+            aria-hidden="true"
+          ></i>
+          <p>Seu histórico de atendimentos aparecerá aqui após as consultas concluídas.</p>
+        </div>
+      } @else {
+        @for (item of portalService.historicoConsultas(); track item.agendamento.id) {
+          <article class="surface-card visit-card">
+            <div class="visit-card__top">
+              <div>
+                <h2>{{ item.agendamento.medico?.nome_completo ?? 'Médico' }}</h2>
+                <span class="visit-card__spec">
+                  {{ item.agendamento.medico?.especialidade || 'Clínica Médica' }} •
+                  {{ item.agendamento.data_hora_inicio | date: 'dd/MM/yyyy HH:mm' }}
+                </span>
+              </div>
+              <app-status-badge [status]="item.agendamento.status" />
+            </div>
+
+            @if (item.consulta; as cons) {
+              <div class="visit-card__clinical">
+                <p>
+                  <strong>Diagnóstico:</strong>
+                  @if (cons.cid_codigo) {
+                    <span class="cid-tag">CID {{ cons.cid_codigo }}</span>
+                  }
+                  {{ cons.diagnostico }}
+                </p>
+
+                @if (cons.conduta_orientacoes) {
+                  <p>
+                    <strong>Orientações médicas:</strong>
+                    {{ cons.conduta_orientacoes }}
+                  </p>
+                }
+              </div>
+            } @else if (item.agendamento.motivo_alteracao) {
+              <p class="visit-card__note">
+                <strong>Motivo:</strong>
+                {{ item.agendamento.motivo_alteracao }}
+              </p>
+            }
+          </article>
+        }
+      }
+    </div>
+  }
+</section>
+
+<app-paciente-agendar-dialog
+  [(visible)]="agendarDialogVisible"
+  [medicos]="portalService.medicos()"
+  [especialidades]="portalService.especialidades()"
+/>
+
+<app-paciente-reagendar-cancelar-dialog
+  [(visible)]="actionDialogVisible"
+  [(mode)]="actionDialogMode"
+  [agendamento]="selectedAgendamento()"
+/>

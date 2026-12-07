@@ -2,7 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
-import { inferValidadeDias, Receituario } from '../models/receituario.model';
+import {
+  canRequestReceituarioRenewal,
+  getEffectiveReceituarioStatus,
+  inferValidadeDias,
+  isReceituarioValidForUse,
+  Receituario,
+} from '../models/receituario.model';
 import { ReceituariosService } from '../services/receituarios.service';
 
 describe('ReceituariosService', () => {
@@ -234,6 +240,87 @@ describe('ReceituariosService', () => {
     service.clear();
     expect(service.currentReceituario()).toBeNull();
     expect(service.loadedConsultaId()).toBeNull();
+    expect(service.solicitacoesReemissao()).toEqual([]);
     expect(service.error()).toBeNull();
+  });
+
+  it('avalia status efetivo, validade para uso e elegibilidade de reemissão no modelo de receituário', () => {
+    const now = new Date('2026-12-07T12:00:00Z');
+
+    const ativoValido = { status: 'ATIVO' as const, validade_ate: '2026-12-20T12:00:00Z' };
+    const ativoVencido = { status: 'ATIVO' as const, validade_ate: '2026-12-01T12:00:00Z' };
+    const reemitidoVencido = { status: 'REEMITIDO' as const, validade_ate: '2026-12-01T12:00:00Z' };
+    const pendente = { status: 'REEMISSAO_SOLICITADA' as const, validade_ate: '2026-11-01T12:00:00Z' };
+    const recusado = { status: 'RECUSADO' as const, validade_ate: '2026-11-01T12:00:00Z' };
+
+    expect(getEffectiveReceituarioStatus(ativoValido, now)).toBe('ATIVO');
+    expect(isReceituarioValidForUse(ativoValido, now)).toBe(true);
+    expect(canRequestReceituarioRenewal(ativoValido, now)).toBe(false);
+
+    expect(getEffectiveReceituarioStatus(ativoVencido, now)).toBe('VENCIDO');
+    expect(isReceituarioValidForUse(ativoVencido, now)).toBe(false);
+    expect(canRequestReceituarioRenewal(ativoVencido, now)).toBe(true);
+
+    expect(getEffectiveReceituarioStatus(reemitidoVencido, now)).toBe('VENCIDO');
+    expect(canRequestReceituarioRenewal(reemitidoVencido, now)).toBe(true);
+
+    expect(getEffectiveReceituarioStatus(pendente, now)).toBe('REEMISSAO_SOLICITADA');
+    expect(canRequestReceituarioRenewal(pendente, now)).toBe(false);
+    expect(isReceituarioValidForUse(recusado, now)).toBe(false);
+  });
+
+  it('carrega solicitações de reemissão do médico, responde decisão via RPC e trata erros/validações', () => {
+    // Carrega receituário atual primeiro para validar sincronização após responderReemissao
+    service.loadByConsultaId('cons-1').subscribe();
+    httpMock.expectOne((r) => r.url === restUrl && r.method === 'GET').flush([mockReceituario]);
+
+    service.loadSolicitacoesReemissaoMedico('med-1').subscribe();
+    httpMock
+      .expectOne(
+        (r) =>
+          r.url === restUrl &&
+          r.method === 'GET' &&
+          r.params.get('medico_id') === 'eq.med-1' &&
+          r.params.get('status') === 'eq.REEMISSAO_SOLICITADA',
+      )
+      .flush([{ ...mockReceituario, status: 'REEMISSAO_SOLICITADA' }]);
+
+    expect(service.solicitacoesReemissao().length).toBe(1);
+
+    service.responderReemissao('rec-1', true, 'Autorizado por 60 dias', 60).subscribe();
+    const rpcReq = httpMock.expectOne(
+      (r) => r.url === `${rpcUrl}/responder_reemissao_receituario` && r.method === 'POST',
+    );
+    expect(rpcReq.request.body).toEqual({
+      p_receituario_id: 'rec-1',
+      p_aprovar: true,
+      p_justificativa: 'Autorizado por 60 dias',
+      p_validade_dias: 60,
+    });
+    rpcReq.flush({ ...mockReceituario, status: 'REEMITIDO', justificativa_medico: 'Autorizado por 60 dias' });
+
+    expect(service.solicitacoesReemissao()).toEqual([]);
+    expect(service.currentReceituario()?.status).toBe('REEMITIDO');
+
+    // Validações sem HTTP
+    const errs: string[] = [];
+    service.loadSolicitacoesReemissaoMedico(' ').subscribe({ error: (e: Error) => errs.push(e.message) });
+    service.responderReemissao(' ', true, 'Justificativa válida', 30).subscribe({ error: (e: Error) => errs.push(e.message) });
+    service.responderReemissao('rec-1', true, 'abc', 30).subscribe({ error: (e: Error) => errs.push(e.message) });
+    service.responderReemissao('rec-1', true, 'Justificativa válida', 0).subscribe({ error: (e: Error) => errs.push(e.message) });
+    expect(errs.length).toBe(4);
+
+    // Erros HTTP
+    service.loadSolicitacoesReemissaoMedico('med-1').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne((r) => r.url === restUrl && r.method === 'GET')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(service.error()).toContain('Não foi possível carregar as solicitações de reemissão.');
+
+    service.responderReemissao('rec-1', false, 'Necessita nova consulta presencial').subscribe({ error: () => undefined });
+    httpMock
+      .expectOne((r) => r.url === `${rpcUrl}/responder_reemissao_receituario` && r.method === 'POST')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    expect(service.error()).toContain('Não foi possível registrar a decisão de reemissão.');
   });
 });

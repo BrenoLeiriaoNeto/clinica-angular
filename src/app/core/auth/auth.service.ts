@@ -34,7 +34,7 @@ export class AuthService {
   readonly homeRouteByRole = computed<string>(() => {
     switch (this.currentRole()) {
       case 'PACIENTE':
-        return '/portal';
+        return '/meu-portal';
       case 'GERENTE_ESTOQUE':
         return '/estoque';
       case 'RECEPCIONISTA':
@@ -55,6 +55,8 @@ export class AuthService {
   }
 
   login(email: string, password: string): Observable<UserProfile> {
+    this.logout();
+
     const authUrl = `${environment.supabaseUrl}/auth/v1/token?grant_type=password`;
     const perfilUrl = `${environment.supabaseUrl}/rest/v1/perfis`;
 
