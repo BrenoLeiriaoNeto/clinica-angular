@@ -70,6 +70,11 @@
           class="doctor-picker"
           role="radiogroup"
           aria-label="Profissionais disponíveis"
+          [attr.aria-describedby]="
+            agendarForm.medico_id().touched() && agendarForm.medico_id().invalid()
+              ? 'pac-med-err'
+              : null
+          "
         >
           @for (med of filteredMedicos(); track med.id) {
             <button
@@ -91,7 +96,13 @@
       }
 
       @if (agendarForm.medico_id().touched() && agendarForm.medico_id().invalid()) {
-        <span class="dialog-form__error">{{ agendarForm.medico_id().errors()[0]?.message }}</span>
+        <span
+          id="pac-med-err"
+          role="alert"
+          class="dialog-form__error"
+        >
+          {{ agendarForm.medico_id().errors()[0]?.message }}
+        </span>
       }
     </div>
 
@@ -105,7 +116,7 @@
           inputId="pac-ag-data"
           dateFormat="dd/mm/yy"
           placeholder="dd/mm/aaaa"
-          [minDate]="minDate"
+          [minDate]="minDate()"
           [disabledDays]="disabledWeekDays"
           [showIcon]="true"
           [readonlyInput]="true"
@@ -146,6 +157,10 @@
             aria-hidden="true"
           ></i>
           Buscando horários disponíveis...
+        </p>
+      } @else if (slotsError()) {
+        <p class="portal-empty-hint">
+          Não foi possível verificar a agenda agora. Tente outra data ou profissional.
         </p>
       } @else if (availableSlots().length === 0) {
         <p class="portal-empty-hint">
@@ -192,7 +207,13 @@
       }
 
       @if (agendarForm.hora_inicio().touched() && agendarForm.hora_inicio().invalid()) {
-        <span class="dialog-form__error">{{ agendarForm.hora_inicio().errors()[0]?.message }}</span>
+        <span
+          id="pac-hora-err"
+          role="alert"
+          class="dialog-form__error"
+        >
+          {{ agendarForm.hora_inicio().errors()[0]?.message }}
+        </span>
       }
     </div>
 

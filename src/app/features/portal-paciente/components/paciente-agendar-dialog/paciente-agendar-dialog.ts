@@ -56,7 +56,7 @@ export class PacienteAgendarDialog {
   readonly especialidades = input<readonly string[]>([]);
   readonly appointmentCreated = output<Agendamento>();
 
-  protected readonly minDate = normalizeLocalDate(new Date());
+  protected readonly minDate = computed(() => normalizeLocalDate(this.clock.now()));
   protected readonly disabledWeekDays = [0, 6];
 
   protected readonly searchMedico = signal('');
@@ -178,7 +178,10 @@ export class PacienteAgendarDialog {
           },
         });
 
-        onCleanup(() => sub.unsubscribe());
+        onCleanup(() => {
+          sub.unsubscribe();
+          this.isLoadingSlots.set(false);
+        });
       });
     });
   }

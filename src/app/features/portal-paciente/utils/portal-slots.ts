@@ -1,4 +1,8 @@
-import { parseLocalDateKey, toLocalTimeKey } from '../../agendamentos/utils/agenda-rules';
+import {
+  parseLocalDateKey,
+  SLOT_DURATION_MINUTES,
+  toLocalTimeKey,
+} from '../../agendamentos/utils/agenda-rules';
 import { HorarioOcupadoSlot, PatientTimeOption } from '../models/portal-paciente.model';
 
 const MORNING_STARTS = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
@@ -17,7 +21,6 @@ const AFTERNOON_STARTS = [
 ];
 
 const MIN_ADVANCE_MS = 2 * 60 * 60 * 1000;
-const SLOT_DURATION_MINUTES = 30;
 
 function addThirtyMinutes(horaInicio: string): string {
   const [h, m] = horaInicio.split(':').map(Number);

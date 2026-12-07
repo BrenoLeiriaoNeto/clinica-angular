@@ -82,7 +82,7 @@ export class ReemissoesMedicoPanel {
         next: () => {
           this.dialogVisible.set(false);
           this.messageService.add({
-            severity: aprovar ? 'success' : 'error',
+            severity: aprovar ? 'success' : 'info',
             summary: aprovar ? 'Receituário aprovado' : 'Solicitação recusada',
             detail: aprovar
               ? `Nova validade de ${this.validadeDias()} dias liberada no portal do paciente.`

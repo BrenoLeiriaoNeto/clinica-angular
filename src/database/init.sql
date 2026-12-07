@@ -1163,6 +1163,15 @@ BEGIN
     RAISE EXCEPTION 'Intervalo de consulta de disponibilidade inválido.';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM public.perfis
+    WHERE id = p_medico_id
+      AND role = 'MEDICO'
+      AND ativo = TRUE
+  ) THEN
+    RAISE EXCEPTION 'Profissional médico não encontrado ou inativo.';
+  END IF;
+
   RETURN QUERY
   SELECT a.data_hora_inicio, a.data_hora_fim
   FROM public.agendamentos a

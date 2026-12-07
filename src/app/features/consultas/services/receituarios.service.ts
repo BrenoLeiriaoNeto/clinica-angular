@@ -26,6 +26,7 @@ export class ReceituariosService {
   clear(): void {
     this._currentReceituario.set(null);
     this._loadedConsultaId.set(null);
+    this._solicitacoesReemissao.set([]);
     this._error.set(null);
   }
 

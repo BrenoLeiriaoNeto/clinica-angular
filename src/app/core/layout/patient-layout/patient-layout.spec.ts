@@ -6,6 +6,8 @@ import { UserProfile } from '../../models/auth.model';
 import { ThemeService } from '../../theme/theme.service';
 import { PatientLayout } from './patient-layout';
 import { MessageService } from '@openng/optimus-ui/api';
+import { PortalPacienteService } from '../../../features/portal-paciente/services/portal-paciente.service';
+import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
 
 describe('PatientLayout', () => {
   let fixture: ComponentFixture<PatientLayout>;
@@ -39,6 +41,18 @@ describe('PatientLayout', () => {
           useValue: {
             isDark: signal(false).asReadonly(),
             toggleTheme: toggleThemeSpy,
+          },
+        },
+        {
+          provide: PortalPacienteService,
+          useValue: {
+            clear: vi.fn(),
+          },
+        },
+        {
+          provide: AnamneseService,
+          useValue: {
+            clear: vi.fn(),
           },
         },
       ],

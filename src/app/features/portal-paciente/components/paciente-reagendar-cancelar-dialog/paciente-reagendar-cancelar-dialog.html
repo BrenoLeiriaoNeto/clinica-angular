@@ -30,7 +30,7 @@
         class="action-tabs__btn"
         [class.action-tabs__btn--active]="mode() === 'REAGENDAR'"
         [attr.aria-selected]="mode() === 'REAGENDAR'"
-        (click)="mode.set('REAGENDAR')"
+        (click)="switchMode('REAGENDAR')"
       >
         <i
           class="pi pi-calendar"
@@ -47,7 +47,7 @@
         class="action-tabs__btn"
         [class.action-tabs__btn--active]="mode() === 'DESMARCAR'"
         [attr.aria-selected]="mode() === 'DESMARCAR'"
-        (click)="mode.set('DESMARCAR')"
+        (click)="switchMode('DESMARCAR')"
       >
         <i
           class="pi pi-times-circle"
@@ -57,7 +57,7 @@
       </button>
     </div>
 
-    @if (submitError()) {
+    @if (submitError() || slotsError()) {
       <div
         role="alert"
         aria-live="assertive"
@@ -67,7 +67,7 @@
           severity="error"
           styleClass="w-full"
         >
-          {{ submitError()! }}
+          {{ submitError()! || slotsError()! }}
         </p-message>
       </div>
     }
@@ -87,12 +87,12 @@
             inputId="pac-reag-data"
             dateFormat="dd/mm/yy"
             placeholder="dd/mm/aaaa"
-            [minDate]="minDate"
+            [minDate]="minDate()"
             [disabledDays]="disabledWeekDays"
             [showIcon]="true"
             [readonlyInput]="true"
             appendTo="body"
-            styleClass="w-full"
+            class="w-full"
             inputStyleClass="w-full"
             [pt]="{
               pcInputText: {
@@ -121,6 +121,10 @@
           <span class="field-caption">Horário Sugerido</span>
           @if (isLoadingSlots()) {
             <span class="dialog-form__hint">Consultando agenda do médico...</span>
+          } @else if (slotsError()) {
+            <span class="dialog-form__hint">
+              Erro ao carregar horários. Tente novamente mais tarde.
+            </span>
           } @else if (availableSlots().length === 0) {
             <span class="dialog-form__hint">Nenhum horário livre disponível nesta data.</span>
           } @else {
@@ -139,7 +143,10 @@
             </div>
           }
           @if (reagendarForm.hora_inicio().touched() && reagendarForm.hora_inicio().invalid()) {
-            <span class="dialog-form__error">
+            <span
+              role="alert"
+              class="dialog-form__error"
+            >
               {{ reagendarForm.hora_inicio().errors()[0]?.message }}
             </span>
           }

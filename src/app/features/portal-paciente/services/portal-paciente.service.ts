@@ -28,7 +28,10 @@ import {
   PORTAL_RECEITUARIO_RESUMO_SELECT,
 } from '../../../../database/queries';
 import { buildDayRangeIso, buildSlotIsoRange } from '../utils/portal-slots';
-import { ReceituarioDetalhado } from '../../consultas/models/receituario.model';
+import {
+  getEffectiveReceituarioStatus,
+  ReceituarioDetalhado,
+} from '../../consultas/models/receituario.model';
 
 @Service()
 export class PortalPacienteService {
@@ -104,27 +107,34 @@ export class PortalPacienteService {
 
   readonly receituariosStats = computed(() => {
     const list = this._receituariosResumo();
-    const nowMs = this.clock.now().getTime();
+    const now = this.clock.now();
 
     let ativos = 0;
     let vencidos = 0;
     let emReemissao = 0;
 
     for (const r of list) {
-      if (r.status === 'REEMISSAO_SOLICITADA') {
+      const effective = getEffectiveReceituarioStatus(r, now);
+      if (effective === 'REEMISSAO_SOLICITADA') {
         emReemissao += 1;
-      } else if (
-        r.status === 'VENCIDO' ||
-        (r.status === 'ATIVO' && new Date(r.validade_ate).getTime() < nowMs)
-      ) {
+      } else if (effective === 'VENCIDO') {
         vencidos += 1;
-      } else if (r.status === 'ATIVO' || r.status === 'REEMITIDO') {
+      } else if (effective === 'ATIVO' || effective === 'REEMITIDO') {
         ativos += 1;
       }
     }
 
     return { total: list.length, ativos, vencidos, emReemissao };
   });
+
+  clear(): void {
+    this._agendamentos.set([]);
+    this._consultasFinalizadas.set([]);
+    this._medicos.set([]);
+    this._receituariosResumo.set([]);
+    this._receituariosDetalhados.set([]);
+    this._error.set(null);
+  }
 
   loadPortalData(): Observable<void> {
     const userId = this.authService.currentUser()?.id;
@@ -280,7 +290,7 @@ export class PortalPacienteService {
     const cleanMotivo = motivo.trim();
     if (!agendamentoId || !dateKey || !horaInicio || cleanMotivo.length < 5)
       return throwError(
-        () => new Error('Informe a nova data, horário sugerido e motivo (min. 5 caracteres.)'),
+        () => new Error('Informe a nova data, horário sugerido e motivo (mín. 5 caracteres.)'),
       );
 
     const { data_hora_inicio } = buildSlotIsoRange(dateKey, horaInicio);
@@ -314,7 +324,7 @@ export class PortalPacienteService {
     });
   }
 
-  solicitarReemissãoReceituario(
+  solicitarReemissaoReceituario(
     receituarioId: string,
     motivo: string,
   ): Observable<ReceituarioDetalhado> {

@@ -33,45 +33,41 @@
 
   <div
     class="filter-pills"
-    role="tablist"
+    role="group"
     aria-label="Filtrar receituários por situação"
   >
     <button
       type="button"
-      role="tab"
       class="filter-pills__btn"
       [class.filter-pills__btn--active]="activeFilter() === 'TODAS'"
-      [attr.aria-selected]="activeFilter() === 'TODAS'"
+      [attr.aria-pressed]="activeFilter() === 'TODAS'"
       (click)="activeFilter.set('TODAS')"
     >
       Todas ({{ counts().todas }})
     </button>
     <button
       type="button"
-      role="tab"
       class="filter-pills__btn"
       [class.filter-pills__btn--active]="activeFilter() === 'VALIDAS'"
-      [attr.aria-selected]="activeFilter() === 'VALIDAS'"
+      [attr.aria-pressed]="activeFilter() === 'VALIDAS'"
       (click)="activeFilter.set('VALIDAS')"
     >
       Válidas ({{ counts().validas }})
     </button>
     <button
       type="button"
-      role="tab"
       class="filter-pills__btn"
       [class.filter-pills__btn--active]="activeFilter() === 'VENCIDAS'"
-      [attr.aria-selected]="activeFilter() === 'VENCIDAS'"
+      [attr.aria-pressed]="activeFilter() === 'VENCIDAS'"
       (click)="activeFilter.set('VENCIDAS')"
     >
       Vencidas ({{ counts().vencidas }})
     </button>
     <button
       type="button"
-      role="tab"
       class="filter-pills__btn"
       [class.filter-pills__btn--active]="activeFilter() === 'PENDENTES'"
-      [attr.aria-selected]="activeFilter() === 'PENDENTES'"
+      [attr.aria-pressed]="activeFilter() === 'PENDENTES'"
       (click)="activeFilter.set('PENDENTES')"
     >
       Em Reemissão ({{ counts().pendentes }})

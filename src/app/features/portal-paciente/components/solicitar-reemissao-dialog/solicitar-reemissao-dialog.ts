@@ -44,7 +44,7 @@ export class SolicitarReemissaoDialog {
   protected readonly reemissaoForm = form(this.formModel, (path) => {
     required(path.motivo, { message: 'Descreva o motivo da solicitação de reemissão.' });
     minLength(path.motivo, 10, {
-      message: 'Escreve ao menos 10 caracteres para ajudar o médico na compreensão do seu pedido.',
+      message: 'Escreva ao menos 10 caracteres para ajudar o médico na compreensão do seu pedido.',
     });
     maxLength(path.motivo, 500, { message: 'Limite de 500 caracteres.' });
   });
@@ -71,7 +71,7 @@ export class SolicitarReemissaoDialog {
     if (this.reemissaoForm().invalid()) return;
 
     this.portalService
-      .solicitarReemissãoReceituario(rec.id, this.formModel().motivo)
+      .solicitarReemissaoReceituario(rec.id, this.formModel().motivo)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {

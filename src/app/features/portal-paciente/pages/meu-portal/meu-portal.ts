@@ -15,10 +15,12 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { Message } from '@openng/optimus-ui/message';
 import { DatePipe } from '@angular/common';
 import { getFirstName, getGreetingByHour } from '../../../dashboard/utils/dashboard-utils';
+import { RouterLink } from '@angular/router';
 
 @Component({
   imports: [
     DatePipe,
+    RouterLink,
     PacienteReagendarCancelarDialog,
     PacienteAgendarDialog,
     AnamnesePanel,

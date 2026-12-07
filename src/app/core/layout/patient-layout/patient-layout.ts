@@ -4,6 +4,8 @@ import { ThemeService } from '../../theme/theme.service';
 import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/router';
 import { Button } from '@openng/optimus-ui/button';
 import { Toast } from '@openng/optimus-ui/toast';
+import { PortalPacienteService } from '../../../features/portal-paciente/services/portal-paciente.service';
+import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
 
 interface PatientNavItem {
   label: string;
@@ -21,6 +23,8 @@ export class PatientLayout {
   private readonly router = inject(Router);
   protected readonly authService = inject(AuthService);
   protected readonly themeService = inject(ThemeService);
+  protected readonly portalService = inject(PortalPacienteService);
+  protected readonly anamneseService = inject(AnamneseService);
 
   protected readonly navItems: readonly PatientNavItem[] = [
     { label: 'Início', route: '/meu-portal', icon: 'pi pi-home' },
@@ -35,7 +39,7 @@ export class PatientLayout {
     return full.split(/\s+/)[0] ?? 'Paciente';
   });
 
-  protected userInitials = computed(() => {
+  protected readonly userInitials = computed(() => {
     const full = this.authService.currentUser()?.fullName?.trim();
     if (!full) return 'P';
 
@@ -51,6 +55,8 @@ export class PatientLayout {
   }
 
   protected onLogout(): void {
+    this.portalService.clear();
+    this.anamneseService.clear();
     this.authService.logout();
     void this.router.navigateByUrl('/login');
   }

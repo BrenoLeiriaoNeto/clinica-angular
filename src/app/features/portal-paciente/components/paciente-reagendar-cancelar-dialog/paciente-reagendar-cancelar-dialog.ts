@@ -59,11 +59,11 @@ export class PacienteReagendarCancelarDialog {
   readonly agendamento = input<Agendamento | null>(null);
   readonly updated = output<Agendamento>();
 
-  protected readonly minDate = normalizeLocalDate(new Date());
   protected readonly disabledWeekDays = [0, 6];
   protected readonly ocupados = signal<HorarioOcupadoSlot[]>([]);
   protected readonly isLoadingSlots = signal(false);
   protected readonly submitError = signal<string | null>(null);
+  protected readonly slotsError = signal<string | null>(null);
 
   protected readonly reagendarModel = signal<PacienteReagendarFormModel>({
     data: toLocalDateKey(getNextBusinessDay()),
@@ -89,6 +89,8 @@ export class PacienteReagendarCancelarDialog {
     minLength(path.motivo_alteracao, 5, { message: 'Mínimo de 5 caracteres.' });
     maxLength(path.motivo_alteracao, 400, { message: 'Limite de 400 caracteres.' });
   });
+
+  protected readonly minDate = computed(() => normalizeLocalDate(this.clock.now()));
 
   protected readonly selectedDateKey = computed(() => this.reagendarModel().data);
 
@@ -162,12 +164,22 @@ export class PacienteReagendarCancelarDialog {
           error: () => {
             this.ocupados.set([]);
             this.isLoadingSlots.set(false);
+            this.slotsError.set('Não foi possível consultar os hoŕario disponíveis.');
           },
         });
 
-        onCleanup(() => sub.unsubscribe());
+        onCleanup(() => {
+          sub.unsubscribe();
+          this.isLoadingSlots.set(false);
+        });
       });
     });
+  }
+
+  protected switchMode(nextMode: PatientActionTab): void {
+    this.mode.set(nextMode);
+    this.submitError.set(null);
+    this.slotsError.set(null);
   }
 
   protected onDateSelect(date: Date): void {
