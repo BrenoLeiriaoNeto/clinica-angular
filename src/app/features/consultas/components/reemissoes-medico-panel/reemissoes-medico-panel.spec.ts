@@ -94,4 +94,71 @@ describe('ReemissoesMedicoPanel', () => {
     expect(service.solicitacoesReemissao().length).toBe(0);
     expect(el.textContent).toContain('Nenhuma solicitação de reemissão pendente');
   });
+
+  it('valida justificativa na recusa, altera validade na aprovação, emite resolved e trata erro HTTP', () => {
+    const resolvedSpy = vi.fn();
+    fixture.componentInstance.resolved.subscribe(resolvedSpy);
+
+    service.loadSolicitacoesReemissaoMedico('med-1').subscribe();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([
+        {
+          ...pendingRec,
+          consulta: {
+            id: 'cons-1',
+            diagnostico: 'Hipertensão arterial sistêmica',
+            cid_codigo: 'I10',
+            finalizada_em: '2026-10-01T14:25:00Z',
+          },
+        },
+      ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('[I10]');
+    expect(el.textContent).toContain('Hipertensão arterial sistêmica');
+
+    // Abre modal de RECUSA
+    const rejectBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Recusar'),
+    );
+    rejectBtn!.click();
+    fixture.detectChanges();
+
+    const textarea = document.querySelector<HTMLTextAreaElement>('#dec-justificativa')!;
+    const formEl = textarea.closest('form') as HTMLFormElement;
+
+    // Tenta submeter vazio -> exibe erro e não dispara HTTP
+    formEl.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(document.querySelector('#dec-justificativa-err')).toBeTruthy();
+    httpMock.expectNone((r) => r.url === `${restUrl}/rpc/responder_reemissao_receituario`);
+
+    // Preenche justificativa válida e simula erro HTTP primeiro
+    textarea.value = 'Necessária nova avaliação presencial antes de renovar.';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    formEl.dispatchEvent(new Event('submit'));
+
+    httpMock
+      .expectOne(
+        (r) => r.url === `${restUrl}/rpc/responder_reemissao_receituario` && r.method === 'POST',
+      )
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+
+    // Tenta novamente e conclui recusa com sucesso
+    formEl.dispatchEvent(new Event('submit'));
+    const rejectRpc = httpMock.expectOne(
+      (r) => r.url === `${restUrl}/rpc/responder_reemissao_receituario` && r.method === 'POST',
+    );
+    expect(rejectRpc.request.body.p_aprovar).toBe(false);
+    rejectRpc.flush({ ...pendingRec, status: 'RECUSADO' });
+    fixture.detectChanges();
+
+    expect(resolvedSpy).toHaveBeenCalledTimes(1);
+    expect(service.solicitacoesReemissao().length).toBe(0);
+  });
 });

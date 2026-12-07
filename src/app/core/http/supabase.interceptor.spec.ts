@@ -132,4 +132,21 @@ describe('supabaseInterceptor', () => {
     expect(authServiceMock.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
   });
+
+  it('preserves an explicit Authorization header already set on the request', () => {
+    accessTokenSignal.set('session-jwt');
+    isAuthenticatedSignal.set(true);
+
+    const url = `${environment.supabaseUrl}/rest/v1/perfis`;
+    http
+      .get(url, {
+        headers: { Authorization: 'Bearer explicit-login-token' },
+      })
+      .subscribe();
+
+    const req = httpMock.expectOne(url);
+    expect(req.request.headers.get('apiKey')).toBe(environment.supabasePublishableKey);
+    expect(req.request.headers.get('Authorization')).toBe('Bearer explicit-login-token');
+    req.flush([]);
+  });
 });

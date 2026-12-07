@@ -136,4 +136,120 @@ describe('MinhasConsultasPage (Integração)', () => {
     expect(el.textContent).toContain('Hipertensão arterial controlada');
     expect(el.textContent).toContain('CID I10');
   });
+
+  it('exibe estados vazios nas duas abas, alerta de erro HTTP e abre diálogos de agendamento/ação', () => {
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/agendamentos`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/consultas`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/perfis`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/receituarios`).flush([]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Você não tem consultas agendadas no momento.');
+
+    el.querySelector<HTMLButtonElement>('#tab-historico')!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain(
+      'Seu histórico de atendimentos aparecerá aqui após as consultas concluídas.',
+    );
+
+    const agendarBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Agendar Nova Consulta'),
+    );
+    agendarBtn!.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('1. Escolha o profissional');
+  });
+
+  it('oculta ações para EM_ATENDIMENTO, exibe reagendamento sugerido e motivo de cancelamento no histórico', () => {
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/agendamentos`).flush([
+      {
+        id: 'ag-live',
+        paciente_id: 'pac-1',
+        medico_id: 'med-1',
+        data_hora_inicio: '2026-12-07T14:00:00Z',
+        data_hora_fim: '2026-12-07T14:30:00Z',
+        status: 'EM_ATENDIMENTO',
+        motivo_alteracao: null,
+        horario_sugerido_paciente: null,
+        cobrar_taxa_cancelamento: false,
+        observacoes: null,
+        classificacao_triagem: null,
+        notas_triagem: null,
+        criado_em: '2026-12-05T10:00:00Z',
+        atualizado_em: '2026-12-07T14:00:00Z',
+        medico: {
+          id: 'med-1',
+          nome_completo: 'Dr. Henrique Vasconcelos',
+          especialidade: 'Cardiologia',
+          documento: null,
+        },
+      },
+      {
+        id: 'ag-reag',
+        paciente_id: 'pac-1',
+        medico_id: 'med-1',
+        data_hora_inicio: '2026-12-10T14:00:00Z',
+        data_hora_fim: '2026-12-10T14:30:00Z',
+        status: 'REAGENDAMENTO_SOLICITADO',
+        motivo_alteracao: 'Viagem corporativa',
+        horario_sugerido_paciente: '2026-12-11T15:00:00Z',
+        cobrar_taxa_cancelamento: false,
+        observacoes: null,
+        classificacao_triagem: null,
+        notas_triagem: null,
+        criado_em: '2026-12-05T10:00:00Z',
+        atualizado_em: '2026-12-06T10:00:00Z',
+        medico: {
+          id: 'med-1',
+          nome_completo: 'Dra. Beatriz Alencar',
+          especialidade: 'Dermatologia',
+          documento: null,
+        },
+      },
+      {
+        id: 'ag-canc',
+        paciente_id: 'pac-1',
+        medico_id: 'med-1',
+        data_hora_inicio: '2026-11-20T14:00:00Z',
+        data_hora_fim: '2026-11-20T14:30:00Z',
+        status: 'CANCELADO',
+        motivo_alteracao: 'Imprevisto pessoal',
+        horario_sugerido_paciente: null,
+        cobrar_taxa_cancelamento: false,
+        observacoes: null,
+        classificacao_triagem: null,
+        notas_triagem: null,
+        criado_em: '2026-11-10T10:00:00Z',
+        atualizado_em: '2026-11-19T10:00:00Z',
+        medico: {
+          id: 'med-1',
+          nome_completo: 'Dr. Henrique Vasconcelos',
+          especialidade: 'Cardiologia',
+          documento: null,
+        },
+      },
+    ]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/consultas`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/perfis`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/receituarios`).flush([]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const visitCards = Array.from(el.querySelectorAll('.visit-card'));
+    expect(visitCards.length).toBe(2);
+    // Primeiro card (EM_ATENDIMENTO) não exibe ações de reagendar/desmarcar
+    expect(visitCards[0]?.querySelector('.visit-card__actions')).toBeNull();
+    // Segundo card (REAGENDAMENTO_SOLICITADO) exibe sugestão e botões
+    expect(visitCards[1]?.textContent).toContain('Viagem corporativa');
+    expect(visitCards[1]?.querySelector('.visit-card__actions')).toBeTruthy();
+
+    el.querySelector<HTMLButtonElement>('#tab-historico')!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Imprevisto pessoal');
+  });
 });

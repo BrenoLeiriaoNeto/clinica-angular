@@ -142,4 +142,64 @@ describe('PacienteReagendarCancelarDialog', () => {
 
     expect(updatedSpy).toHaveBeenCalledWith(updated);
   });
+
+  it('exibe aviso de Falta Cobrada quando faltam menos de 2h para a consulta e valida motivo obrigatório', () => {
+    // Clock está em 07/12/2026 09:00 -> consulta às 10:00 (1h de antecedência < 2h)
+    const imminentStart = new Date(2026, 11, 7, 10, 0, 0).toISOString();
+    const imminentEnd = new Date(2026, 11, 7, 10, 30, 0).toISOString();
+
+    fixture.componentRef.setInput('agendamento', {
+      ...mockAgendamento,
+      data_hora_inicio: imminentStart,
+      data_hora_fim: imminentEnd,
+    } satisfies Agendamento);
+    fixture.componentInstance.mode.set('DESMARCAR');
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Falta Cobrada');
+    expect(document.body.textContent).toContain('Confirmar Falta Cobrada');
+
+    // Tenta submeter sem motivo -> bloqueia HTTP e exibe erro
+    const formEl = document.querySelector<HTMLFormElement>('#pac-panel-canc')!;
+    formEl.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(document.querySelector('#pac-canc-motivo-err')).toBeTruthy();
+    httpMock.expectNone((r) => r.url === `${restUrl}/agendamentos` && r.method === 'PATCH');
+
+    // Preenche motivo e simula falha HTTP -> exibe alerta e mantém diálogo aberto
+    const motivoEl = document.querySelector<HTMLTextAreaElement>('#pac-canc-motivo')!;
+    motivoEl.value = 'Imprevisto médico de última hora';
+    motivoEl.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    formEl.dispatchEvent(new Event('submit'));
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'PATCH')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+    expect(fixture.componentInstance.visible()).toBe(true);
+  });
+
+  it('exibe slotsError quando RPC de horários falha e limpa erro ao alternar de aba via switchMode', () => {
+    fixture.componentRef.setInput('agendamento', mockAgendamento);
+    fixture.componentInstance.mode.set('REAGENDAR');
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/rpc/listar_horarios_ocupados_medico`)
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(document.querySelector('div[role="alert"][aria-live="assertive"]')).toBeTruthy();
+    expect(document.querySelectorAll('.slot-chip').length).toBe(0);
+
+    // Alterna para aba Desmarcar -> limpa slotsError e submitError
+    document.querySelector<HTMLButtonElement>('#pac-tab-canc')!.click();
+    fixture.detectChanges();
+    expect(document.querySelector('div[role="alert"][aria-live="assertive"]')).toBeNull();
+  });
 });

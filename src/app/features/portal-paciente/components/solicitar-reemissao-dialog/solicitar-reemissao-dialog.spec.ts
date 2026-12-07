@@ -116,4 +116,42 @@ describe('SolicitarReemissaoDialog', () => {
     expect(requestedSpy).toHaveBeenCalledWith(updated);
     expect(fixture.componentInstance.visible()).toBe(false);
   });
+
+  it('exibe resumo dos medicamentos, trata erro HTTP na RPC e reseta erro ao fechar e reabrir', () => {
+    fixture.componentRef.setInput('receituario', mockReceituario);
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+
+    expect(document.body.textContent).toContain('Dr. Henrique Vasconcelos');
+    expect(document.body.textContent).toContain('Losartana Potássica 50mg — 1 comprimido');
+
+    const textarea = document.querySelector<HTMLTextAreaElement>('#reem-motivo')!;
+    textarea.value = 'Preciso de nova via pois a medicação está no fim';
+    textarea.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    textarea.closest('form')!.dispatchEvent(new Event('submit'));
+    httpMock
+      .expectOne(
+        (r) => r.url === `${restUrl}/rpc/solicitar_reemissao_receituario` && r.method === 'POST',
+      )
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+    expect(fixture.componentInstance.visible()).toBe(true);
+
+    // Fecha via Cancelar e reabre: erro e texto devem ser resetados
+    const cancelBtn = Array.from(document.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Cancelar'),
+    );
+    cancelBtn!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.visible()).toBe(false);
+
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+    expect(document.querySelector('[role="alert"]')).toBeNull();
+    expect(document.querySelector<HTMLTextAreaElement>('#reem-motivo')?.value).toBe('');
+  });
 });

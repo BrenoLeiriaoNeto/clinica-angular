@@ -372,4 +372,93 @@ describe('ConsultasPage (Integração)', () => {
       'Este agendamento ainda não teve o check-in confirmado pela recepção.',
     );
   });
+
+  it('alterna para Solicitações de Reemissão preservando rascunho do consultório e exibe erro de reemissões', () => {
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
+      .flush([{ ...mockAgendamento, status: 'EM_ATENDIMENTO' }]);
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([
+        {
+          id: 'rec-pend-1',
+          consulta_id: 'cons-old',
+          paciente_id: 'pac-1',
+          medico_id: mockMedico.id,
+          emitido_em: '2026-10-01T14:00:00Z',
+          validade_ate: '2026-10-31T14:00:00Z',
+          status: 'REEMISSAO_SOLICITADA',
+          motivo_solicitacao_paciente: 'Uso contínuo acabando',
+          justificativa_medico: null,
+          liberado_retroativamente_em: null,
+          paciente: { id: 'pac-1', nome_completo: 'Lucas Mendes', documento: null },
+        },
+      ]);
+    fixture.detectChanges();
+
+    const consultaAberta: Consulta = {
+      id: 'cons-live',
+      agendamento_id: 'ag-1',
+      paciente_id: 'pac-1',
+      medico_id: mockMedico.id,
+      queixa_evolucao: null,
+      diagnostico: null,
+      cid_codigo: null,
+      conduta_orientacoes: null,
+      iniciada_em: '2026-12-02T14:00:00Z',
+      finalizada_em: null,
+      criado_em: '2026-12-02T14:00:00Z',
+      atualizado_em: '2026-12-02T14:00:00Z',
+    };
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/anamneses` && r.method === 'GET').flush([]);
+    const consultaGets = httpMock.match(
+      (r) => r.url === `${restUrl}/consultas` && r.method === 'GET',
+    );
+    consultaGets[0]!.flush([consultaAberta]);
+    consultaGets[1]!.flush([]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#view-reemissoes')?.textContent).toContain(
+      'Solicitações de Reemissão (1)',
+    );
+
+    // Digita rascunho de diagnóstico
+    const diagField = el.querySelector<HTMLTextAreaElement>('#cons-diagnostico')!;
+    diagField.value = 'Evolução digitada antes de ver reemissões';
+    diagField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    // Troca para view de reemissões e volta para consultório: rascunho preservado via [hidden]
+    el.querySelector<HTMLButtonElement>('#view-reemissoes')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLElement>('#section-reemissoes')?.hidden).toBe(false);
+    expect(el.querySelector<HTMLElement>('#section-consultorio')?.hidden).toBe(true);
+    expect(el.querySelector('#section-reemissoes')?.textContent).toContain('Uso contínuo acabando');
+
+    el.querySelector<HTMLButtonElement>('#view-consultorio')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector<HTMLTextAreaElement>('#cons-diagnostico')?.value).toBe(
+      'Evolução digitada antes de ver reemissões',
+    );
+
+    // Recarrega e simula erro HTTP em solicitações de reemissão -> aparece no alerta global
+    const refreshBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Atualizar'),
+    );
+    refreshBtn!.click();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
+      .flush([{ ...mockAgendamento, status: 'EM_ATENDIMENTO' }]);
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não foi possível carregar as solicitações de reemissão.',
+    );
+  });
 });

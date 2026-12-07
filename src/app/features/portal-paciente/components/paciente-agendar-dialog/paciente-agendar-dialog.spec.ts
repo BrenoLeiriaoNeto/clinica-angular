@@ -121,4 +121,80 @@ describe('PacienteAgendarDialog', () => {
     expect(createdSpy).toHaveBeenCalledWith(mockCreated);
     expect(fixture.componentInstance.visible()).toBe(false);
   });
+
+  it('filtra médicos por busca e especialidade, troca profissional, trata erro de slots e valida horário obrigatório', () => {
+    fixture.componentRef.setInput('medicos', mockMedicos);
+    fixture.componentRef.setInput('especialidades', ['Cardiologia', 'Dermatologia']);
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne(
+        (r) => r.url === `${restUrl}/rpc/listar_horarios_ocupados_medico` && r.method === 'POST',
+      )
+      .flush([]);
+    fixture.detectChanges();
+
+    // Tenta submeter sem escolher horário -> exibe erro acessível sem disparar POST
+    const formEl = document.querySelector<HTMLFormElement>('form')!;
+    formEl.dispatchEvent(new Event('submit'));
+    fixture.detectChanges();
+    expect(document.querySelector('#pac-hora-err')?.textContent).toContain(
+      'Escolha um horário disponível.',
+    );
+    httpMock.expectNone((r) => r.url === `${restUrl}/agendamentos` && r.method === 'POST');
+
+    // Filtra por especialidade Dermatologia -> exibe apenas Dra. Beatriz
+    const espSelect = document.querySelector<HTMLSelectElement>('#pac-filter-esp')!;
+    espSelect.value = 'Dermatologia';
+    espSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.doctor-option').length).toBe(1);
+    expect(document.querySelector('.doctor-option')?.textContent).toContain('Dra. Beatriz Alencar');
+
+    // Seleciona Dra. Beatriz e simula erro HTTP na RPC de horários ocupados
+    document.querySelector<HTMLButtonElement>('.doctor-option')!.click();
+    fixture.detectChanges();
+    const slotsReq = httpMock.expectOne(
+      (r) => r.url === `${restUrl}/rpc/listar_horarios_ocupados_medico` && r.method === 'POST',
+    );
+    expect(slotsReq.request.body.p_medico_id).toBe('med-2');
+    slotsReq.flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não foi possível consultar os horários disponíveis',
+    );
+    expect(document.querySelectorAll('.slot-chip').length).toBe(0);
+
+    // Busca sem correspondência exibe mensagem vazia
+    const searchInput = document.querySelector<HTMLInputElement>('#pac-search-med')!;
+    searchInput.value = 'Inexistente';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('Nenhum médico encontrado com os filtros aplicados.');
+  });
+
+  it('exibe alerta de erro quando o POST de confirmação do agendamento falha', () => {
+    fixture.componentRef.setInput('medicos', mockMedicos);
+    fixture.componentInstance.visible.set(true);
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/rpc/listar_horarios_ocupados_medico`)
+      .flush([]);
+    fixture.detectChanges();
+
+    document.querySelector<HTMLButtonElement>('.slot-chip')!.click();
+    fixture.detectChanges();
+
+    document.querySelector<HTMLFormElement>('form')!.dispatchEvent(new Event('submit'));
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'POST')
+      .flush({}, { status: 409, statusText: 'Conflict' });
+    fixture.detectChanges();
+
+    expect(document.querySelector('[role="alert"]')).toBeTruthy();
+    expect(fixture.componentInstance.visible()).toBe(true);
+  });
 });

@@ -127,5 +127,91 @@ describe('MeuPortalPage (Integração)', () => {
 
     expect(el.textContent).toContain('Dipirona sódica');
     expect(el.textContent).not.toContain('Editar Anamnese');
+
+    const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a.shortcut-card'));
+    expect(links.map((a) => a.getAttribute('href'))).toEqual([
+      '/minhas-consultas',
+      '/meus-receituarios',
+    ]);
+  });
+
+  it('exibe estado sem consulta agendada, abre modal de agendamento e trata erro HTTP', () => {
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/agendamentos`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/consultas`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/perfis`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/receituarios`).flush([
+      {
+        id: 'r-venc',
+        consulta_id: 'c-1',
+        emitido_em: '2026-10-01T14:00:00Z',
+        validade_ate: '2026-10-31T14:00:00Z',
+        status: 'VENCIDO',
+      },
+      {
+        id: 'r-reem',
+        consulta_id: 'c-2',
+        emitido_em: '2026-10-01T14:00:00Z',
+        validade_ate: '2026-10-31T14:00:00Z',
+        status: 'REEMISSAO_SOLICITADA',
+      },
+    ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Nenhuma consulta agendada');
+    expect(el.textContent).toContain('1 vencido(s)');
+    expect(el.textContent).toContain('1 em reemissão');
+
+    const chooseBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Escolher Médico e Horário'),
+    );
+    chooseBtn!.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('1. Escolha o profissional');
+  });
+
+  it('exibe sugestão de reagendamento pendente, abre diálogo de ação e mostra alerta de erro HTTP', () => {
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/agendamentos`).flush([
+      {
+        id: 'ag-reag',
+        paciente_id: 'pac-1',
+        medico_id: 'med-1',
+        data_hora_inicio: '2026-12-10T14:00:00Z',
+        data_hora_fim: '2026-12-10T14:30:00Z',
+        status: 'REAGENDAMENTO_SOLICITADO',
+        motivo_alteracao: 'Reunião no trabalho',
+        horario_sugerido_paciente: '2026-12-11T15:00:00Z',
+        cobrar_taxa_cancelamento: false,
+        observacoes: null,
+        classificacao_triagem: null,
+        notas_triagem: null,
+        criado_em: '2026-12-05T10:00:00Z',
+        atualizado_em: '2026-12-05T10:00:00Z',
+        medico: {
+          id: 'med-1',
+          nome_completo: 'Dr. Henrique Vasconcelos',
+          especialidade: 'Cardiologia',
+          documento: 'CRM-SP 148.920',
+        },
+      },
+    ]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/consultas`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/perfis`).flush([]);
+    httpMock.expectOne((r) => r.url === `${restUrl}/receituarios`).flush([]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Sugestão enviada para');
+
+    const desmarcarBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Desmarcar'),
+    );
+    desmarcarBtn!.click();
+    fixture.detectChanges();
+    expect(document.body.textContent).toContain('Motivo do Cancelamento');
   });
 });

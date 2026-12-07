@@ -130,4 +130,82 @@ describe('MeusReceituariosPage (Integração)', () => {
 
     expect(el.textContent).toContain('Reemissão em análise pelo médico');
   });
+
+  it('filtra por Todas/Válidas/Vencidas/Em Reemissão, exibe pareceres médico e trata erro HTTP ao atualizar', () => {
+    const validaReemitida: ReceituarioDetalhado = {
+      ...vencida,
+      id: 'rec-reem-ok',
+      status: 'REEMITIDO',
+      validade_ate: '2027-01-10T14:00:00Z',
+      liberado_retroativamente_em: '2026-12-05T10:00:00Z',
+      justificativa_medico: 'Autorizada continuidade do tratamento crônico.',
+      observacoes_gerais: 'Manter aferição semanal da PA.',
+      consulta: {
+        id: 'cons-1',
+        diagnostico: 'Hipertensão arterial',
+        cid_codigo: 'I10',
+        finalizada_em: '2026-10-01T14:25:00Z',
+      },
+    };
+    const ativoExpirado: ReceituarioDetalhado = {
+      ...vencida,
+      id: 'rec-ativo-exp',
+      status: 'ATIVO',
+      validade_ate: '2026-12-01T14:00:00Z',
+    };
+    const recusado: ReceituarioDetalhado = {
+      ...vencida,
+      id: 'rec-recusado',
+      status: 'RECUSADO',
+      justificativa_medico: 'Agendar nova avaliação presencial.',
+    };
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([validaReemitida, ativoExpirado, recusado]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const filterButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.filter-pills__btn'));
+    expect(filterButtons[0]?.textContent).toContain('Todas (3)');
+    expect(filterButtons[1]?.textContent).toContain('Válidas (1)');
+    expect(filterButtons[2]?.textContent).toContain('Vencidas (1)');
+    expect(filterButtons[3]?.textContent).toContain('Em Reemissão (0)');
+    expect(el.textContent).toContain('Reemissão aprovada');
+    expect(el.textContent).toContain('Manter aferição semanal da PA.');
+    expect(el.textContent).toContain('[I10]');
+    expect(el.textContent).toContain('Reemissão não autorizada pelo médico');
+    expect(el.textContent).toContain('Agendar nova avaliação presencial.');
+
+    // Filtra por Válidas
+    filterButtons[1]!.click();
+    fixture.detectChanges();
+    expect(filterButtons[1]?.getAttribute('aria-pressed')).toBe('true');
+    expect(el.querySelectorAll('.rx-card').length).toBe(1);
+
+    // Filtra por Vencidas (pega o ATIVO expirado por data!)
+    filterButtons[2]!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.rx-card').length).toBe(1);
+
+    // Filtra por Em Reemissão -> estado vazio
+    filterButtons[3]!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Nenhum receituário encontrado neste filtro.');
+
+    // Clica em Atualizar e simula erro HTTP
+    const refreshBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Atualizar'),
+    );
+    refreshBtn!.click();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush({}, { status: 500, statusText: 'Server Error' });
+    fixture.detectChanges();
+
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain(
+      'Não foi possível carregar seus receituários.',
+    );
+  });
 });
