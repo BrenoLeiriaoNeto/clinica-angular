@@ -111,6 +111,7 @@ export class PacienteReagendarCancelarDialog {
 
       untracked(() => {
         this.submitError.set(null);
+        this.slotsError.set(null);
         this.reagendarForm().reset({
           data: defaultDate,
           hora_inicio: '',
@@ -150,6 +151,7 @@ export class PacienteReagendarCancelarDialog {
       const dateKey = this.selectedDateKey();
 
       untracked(() => {
+        this.slotsError.set(null);
         if (!medicoId || !dateKey) {
           this.ocupados.set([]);
           return;
@@ -164,7 +166,7 @@ export class PacienteReagendarCancelarDialog {
           error: () => {
             this.ocupados.set([]);
             this.isLoadingSlots.set(false);
-            this.slotsError.set('Não foi possível consultar os hoŕario disponíveis.');
+            this.slotsError.set('Não foi possível consultar os horários disponíveis.');
           },
         });
 

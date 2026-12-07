@@ -173,7 +173,7 @@ export class PacienteAgendarDialog {
             this.ocupados.set([]);
             this.isLoadingSlots.set(false);
             this.slotsError.set(
-              'Não foi possível consultas os horários livres deste profissional.',
+              'Não foi possível consultar os horários disponíveis deste profissional.',
             );
           },
         });

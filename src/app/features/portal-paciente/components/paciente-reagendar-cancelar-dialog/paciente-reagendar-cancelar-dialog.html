@@ -57,7 +57,7 @@
       </button>
     </div>
 
-    @if (submitError() || slotsError()) {
+    @if (submitError() || slotsError(); as errMsg) {
       <div
         role="alert"
         aria-live="assertive"
@@ -67,7 +67,7 @@
           severity="error"
           styleClass="w-full"
         >
-          {{ submitError()! || slotsError()! }}
+          {{ errMsg }}
         </p-message>
       </div>
     }
