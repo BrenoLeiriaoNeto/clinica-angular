@@ -83,3 +83,47 @@ export function inferValidadeDias(emitidoEm: string, validadeAte: string): numbe
   }
   return 30;
 }
+
+export interface ReceituarioDetalhado extends Receituario {
+  paciente?: {
+    id: string;
+    nome_completo: string;
+    documento: string | null;
+  } | null;
+  consulta?: {
+    id: string;
+    diagnostico: string | null;
+    cid_codigo: string | null;
+    finalizada_em: string | null;
+  } | null;
+}
+
+export function getEffectiveReceituarioStatus(
+  rec: Pick<Receituario, 'status' | 'validade_ate'>,
+  now: Date = new Date(),
+): ReceituarioStatus {
+  if (rec.status === 'ATIVO' || rec.status === 'REEMITIDO') {
+    const validadeMs = new Date(rec.validade_ate).getTime();
+
+    if (!Number.isNaN(validadeMs) && validadeMs < now.getTime()) {
+      return 'VENCIDO';
+    }
+  }
+  return rec.status;
+}
+
+export function canRequestReceituarioRenewal(
+  rec: Pick<Receituario, 'status' | 'validade_ate'>,
+  now: Date = new Date(),
+): boolean {
+  return getEffectiveReceituarioStatus(rec, now) === 'VENCIDO';
+}
+
+export function isReceituarioValidForUse(
+  rec: Pick<Receituario, 'status' | 'validade_ate'>,
+  now: Date = new Date(),
+): boolean {
+  const effective = getEffectiveReceituarioStatus(rec, now);
+
+  return effective === 'ATIVO' || effective === 'REEMITIDO';
+}

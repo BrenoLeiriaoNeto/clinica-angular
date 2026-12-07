@@ -17,13 +17,7 @@ export const portalPacienteRoutes: Routes = [
   },
   {
     path: 'meus-receituarios',
-    data: {
-      title: 'Meus Receituários',
-      description: 'Visualização de receitas ativas e solicitação de reemissão (Parte 2)',
-    },
     loadComponent: () =>
-      import('../../core/layout/feature-placeholder/feature-placeholder').then(
-        (m) => m.FeaturePlaceholder,
-      ),
+      import('./pages/meus-receituarios/meus-receituarios').then((m) => m.MeusReceituariosPage),
   },
 ];

@@ -1,8 +1,8 @@
 import { computed, inject, Service, signal } from '@angular/core';
 import { BaseApiService } from '../../../core/http/base-api.service';
-import { Receituario } from '../models/receituario.model';
+import { Receituario, ReceituarioDetalhado } from '../models/receituario.model';
 import { catchError, defer, finalize, map, Observable, switchMap, tap, throwError } from 'rxjs';
-import { RECEITUARIO_SELECT } from '../../../../database/queries';
+import { RECEITUARIO_REEMISSAO_SELECT, RECEITUARIO_SELECT } from '../../../../database/queries';
 import { SalvarReceituarioDto } from '../models/dtos/receituario.dto';
 
 @Service()
@@ -14,12 +14,14 @@ export class ReceituariosService {
   private readonly _activeLoads = signal(0);
   private readonly _isSubmitting = signal(false);
   private readonly _error = signal<string | null>(null);
+  private readonly _solicitacoesReemissao = signal<ReceituarioDetalhado[]>([]);
 
   readonly currentReceituario = this._currentReceituario.asReadonly();
   readonly loadedConsultaId = this._loadedConsultaId.asReadonly();
   readonly isLoading = computed(() => this._activeLoads() > 0);
   readonly isSubmitting = this._isSubmitting.asReadonly();
   readonly error = this._error.asReadonly();
+  readonly solicitacoesReemissao = this._solicitacoesReemissao.asReadonly();
 
   clear(): void {
     this._currentReceituario.set(null);
@@ -50,6 +52,33 @@ export class ReceituariosService {
           }),
           catchError((err) => {
             this._error.set('Não foi possível carregar o receituário desta consulta.');
+            return throwError(() => err);
+          }),
+          finalize(() => this._activeLoads.update((n) => Math.max(0, n - 1))),
+        );
+    });
+  }
+
+  loadSolicitacoesReemissaoMedico(medicoId: string): Observable<ReceituarioDetalhado[]> {
+    const cleanId = medicoId.trim();
+
+    if (!cleanId) return throwError(() => new Error('Identificador do médico inválido.'));
+
+    return defer(() => {
+      this._activeLoads.update((n) => n + 1);
+      this._error.set(null);
+
+      return this.api
+        .get<ReceituarioDetalhado[]>('receituarios', {
+          select: RECEITUARIO_REEMISSAO_SELECT,
+          medico_id: `eq.${cleanId}`,
+          status: 'eq.REEMISSAO_SOLICITADA',
+          order: 'emitido_em.desc',
+        })
+        .pipe(
+          tap((rows) => this._solicitacoesReemissao.set(rows)),
+          catchError((err) => {
+            this._error.set('Não foi possível carregar as solicitações de reemissão.');
             return throwError(() => err);
           }),
           finalize(() => this._activeLoads.update((n) => Math.max(0, n - 1))),
@@ -138,6 +167,52 @@ export class ReceituariosService {
           }),
           catchError((err) => {
             this._error.set('Não foi possível remover o receituário.');
+            return throwError(() => err);
+          }),
+          finalize(() => this._isSubmitting.set(false)),
+        );
+    });
+  }
+
+  responderReemissao(
+    receituarioId: string,
+    aprovar: boolean,
+    justificativa: string,
+    validadeDias = 30,
+  ): Observable<Receituario> {
+    const cleanId = receituarioId.trim();
+    const cleanJust = justificativa.trim();
+
+    if (!cleanId) return throwError(() => new Error('Identificador do receituário inválido.'));
+
+    if (cleanJust.length < 5)
+      return throwError(
+        () => new Error('Informe a justificativa clínica (mínimo de 5 caracteres).'),
+      );
+
+    if (aprovar && (!Number.isInteger(validadeDias) || validadeDias < 1 || validadeDias > 180))
+      return throwError(() => new Error('A validade deve ficar entre 1 e 180 dias.'));
+
+    return defer(() => {
+      this._isSubmitting.set(true);
+      this._error.set(null);
+
+      return this.api
+        .rpc<Receituario>('responder_reemissao_receituario', {
+          p_receituario_id: cleanId,
+          p_aprovar: aprovar,
+          p_justificativa: cleanJust,
+          p_validade_dias: validadeDias,
+        })
+        .pipe(
+          tap((updated) => {
+            this._solicitacoesReemissao.update((prev) => prev.filter((r) => r.id !== updated.id));
+            if (this._currentReceituario()?.id === updated.id) {
+              this._currentReceituario.update((curr) => (curr ? { ...curr, ...updated } : null));
+            }
+          }),
+          catchError((err) => {
+            this._error.set('Não foi possível registrar a decisão de reemissão.');
             return throwError(() => err);
           }),
           finalize(() => this._isSubmitting.set(false)),

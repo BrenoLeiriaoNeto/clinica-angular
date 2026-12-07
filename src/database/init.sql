@@ -1177,6 +1177,138 @@ $$;
 GRANT EXECUTE ON FUNCTION public.listar_horarios_ocupados_medico(UUID, TIMESTAMPTZ, TIMESTAMPTZ)
   TO authenticated;
 
+-- 4.18 RPC atômica: paciente solicita reemissão de receituário vencido
+CREATE OR REPLACE FUNCTION public.solicitar_reemissao_receituario(
+  p_receituario_id UUID,
+  p_motivo TEXT
+)
+RETURNS public.receituarios
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_motivo TEXT := NULLIF(BTRIM(COALESCE(p_motivo, '')), '');
+  v_rec public.receituarios;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'PACIENTE' THEN
+    RAISE EXCEPTION 'Apenas pacientes autenticados podem solicitar reemissão de receituário.';
+  END IF;
+
+  IF v_motivo IS NULL OR char_length(v_motivo) < 10 THEN
+    RAISE EXCEPTION 'Informe o motivo da solicitação (mínimo de 10 caracteres).';
+  END IF;
+
+  IF char_length(v_motivo) > 500 THEN
+    RAISE EXCEPTION 'O motivo da solicitação deve ter no máximo 500 caracteres.';
+  END IF;
+
+  SELECT * INTO v_rec
+  FROM public.receituarios
+  WHERE id = p_receituario_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Receituário não encontrado.';
+  END IF;
+
+  IF v_rec.paciente_id <> v_uid THEN
+    RAISE EXCEPTION 'Você só pode solicitar reemissão dos seus próprios receituários.';
+  END IF;
+
+  IF NOT (
+    v_rec.status = 'VENCIDO'
+    OR (v_rec.status IN ('ATIVO', 'REEMITIDO') AND v_rec.validade_ate < NOW())
+  ) THEN
+    RAISE EXCEPTION 'Apenas receituários vencidos podem ter reemissão solicitada.';
+  END IF;
+
+  UPDATE public.receituarios
+  SET status = 'REEMISSAO_SOLICITADA',
+      motivo_solicitacao_paciente = v_motivo,
+      justificativa_medico = NULL
+  WHERE id = p_receituario_id
+  RETURNING * INTO v_rec;
+
+  RETURN v_rec;
+END;
+$$;
+
+-- 4.19 RPC atômica: médico aprova (reemite com nova validade) ou recusa a solicitação
+CREATE OR REPLACE FUNCTION public.responder_reemissao_receituario(
+  p_receituario_id UUID,
+  p_aprovar BOOLEAN,
+  p_justificativa TEXT,
+  p_validade_dias INTEGER DEFAULT 30
+)
+RETURNS public.receituarios
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  v_uid UUID := auth.uid();
+  v_justificativa TEXT := NULLIF(BTRIM(COALESCE(p_justificativa, '')), '');
+  v_rec public.receituarios;
+BEGIN
+  IF v_uid IS NULL OR public.current_app_role() <> 'MEDICO' THEN
+    RAISE EXCEPTION 'Apenas médicos autenticados podem responder solicitações de reemissão.';
+  END IF;
+
+  IF v_justificativa IS NULL OR char_length(v_justificativa) < 5 THEN
+    RAISE EXCEPTION 'Informe a justificativa clínica da decisão (mínimo de 5 caracteres).';
+  END IF;
+
+  IF char_length(v_justificativa) > 500 THEN
+    RAISE EXCEPTION 'A justificativa clínica deve ter no máximo 500 caracteres.';
+  END IF;
+
+  IF p_aprovar AND (p_validade_dias IS NULL OR p_validade_dias < 1 OR p_validade_dias > 180) THEN
+    RAISE EXCEPTION 'A nova validade do receituário deve ficar entre 1 e 180 dias.';
+  END IF;
+
+  SELECT * INTO v_rec
+  FROM public.receituarios
+  WHERE id = p_receituario_id
+  FOR UPDATE;
+
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Receituário não encontrado.';
+  END IF;
+
+  IF v_rec.medico_id <> v_uid THEN
+    RAISE EXCEPTION 'Apenas o médico prescritor pode analisar esta solicitação de reemissão.';
+  END IF;
+
+  IF v_rec.status <> 'REEMISSAO_SOLICITADA' THEN
+    RAISE EXCEPTION 'Este receituário não possui solicitação de reemissão pendente.';
+  END IF;
+
+  IF p_aprovar THEN
+    UPDATE public.receituarios
+    SET status = 'REEMITIDO',
+        validade_ate = NOW() + make_interval(days => p_validade_dias),
+        justificativa_medico = v_justificativa,
+        liberado_retroativamente_em = NOW()
+    WHERE id = p_receituario_id
+    RETURNING * INTO v_rec;
+  ELSE
+    UPDATE public.receituarios
+    SET status = 'RECUSADO',
+        justificativa_medico = v_justificativa
+    WHERE id = p_receituario_id
+    RETURNING * INTO v_rec;
+  END IF;
+
+  RETURN v_rec;
+END;
+$$;
+
+GRANT EXECUTE ON FUNCTION public.solicitar_reemissao_receituario(UUID, TEXT) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.responder_reemissao_receituario(UUID, BOOLEAN, TEXT, INTEGER)
+  TO authenticated;
+
 -- ============================================================================
 -- 5. SEGURANÇA: ROW LEVEL SECURITY (RLS) GRANULAR POR OPERAÇÃO
 -- ============================================================================
@@ -1355,14 +1487,8 @@ CREATE POLICY "receituarios_insert_medico" ON public.receituarios
 
 CREATE POLICY "receituarios_update" ON public.receituarios
   FOR UPDATE TO authenticated
-  USING (
-    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
-    OR (paciente_id = auth.uid() AND status = 'VENCIDO')
-  )
-  WITH CHECK (
-    (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
-    OR (paciente_id = auth.uid() AND status = 'REEMISSAO_SOLICITADA')
-  );
+  USING (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid())
+  WITH CHECK (public.current_app_role() = 'MEDICO' AND medico_id = auth.uid());
 
 CREATE POLICY "receituario_itens_select" ON public.receituario_itens
   FOR SELECT TO authenticated

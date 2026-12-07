@@ -1,0 +1,73 @@
+@use "variables" as *;
+
+.reemissoes-panel {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+}
+
+.renewal-list {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+}
+
+.renewal-card {
+  padding: $space-md;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  border-left: 4px solid var(--app-status-warn);
+  background: var(--app-surface-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: $space-xs;
+
+  &__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-sm;
+    flex-wrap: wrap;
+
+    h3 {
+      margin: 0;
+      font-size: 1rem;
+      color: $text-color;
+    }
+  }
+
+  &__meta {
+    font-size: 0.8rem;
+    color: $text-muted;
+  }
+
+  &__reason,
+  &__diag {
+    margin: 0;
+    font-size: 0.87rem;
+    color: $text-color;
+    white-space: pre-line;
+  }
+
+  &__meds {
+    margin: 0.2rem 0 0;
+    padding-left: 1.15rem;
+    font-size: 0.84rem;
+    color: $text-color;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-xs;
+    padding-top: $space-sm;
+    margin-top: $space-xs;
+    border-top: 1px solid $surface-border;
+  }
+}
+
+.decision-patient {
+  margin: 0;
+  font-size: 0.9rem;
+  color: $text-color;
+}
