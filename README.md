@@ -1,59 +1,188 @@
-# InfnetAngularEntrega
+# 🏥 MediCore — Sistema de Gestão Clínica (ERP & Portal do Paciente)
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.2.7.
+> 📖 **Documentação técnica completa (arquitetura, decisões de engenharia, desafios e uso crítico de IA):** acesse o [**DESCRITIVO.md**](./DESCRITIVO.md)
 
-## Development server
+<p align="center">
+  <img src="https://img.shields.io/badge/Angular-22.2-DD0031?style=for-the-badge&logo=angular&logoColor=white" alt="Angular 22.2" />
+  <img src="https://img.shields.io/badge/TypeScript-6.0-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript 6.0" />
+  <img src="https://img.shields.io/badge/Node.js-26.13.1-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 26.13.1" />
+  <img src="https://img.shields.io/badge/Optimus%20UI-2.0.2-0EA5E9?style=for-the-badge&logo=angular&logoColor=white" alt="Optimus UI 2.0.2" />
+  <img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase PostgreSQL + RLS" />
+  <img src="https://img.shields.io/badge/Vitest-5.0%20(289%20tests)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5.0" />
+  <img src="https://img.shields.io/badge/ESLint-10%20%2B%20angular--eslint%2022-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint 10" />
+</p>
 
-To start a local development server, run:
+Aplicação web desenvolvida como projeto final de **Especialização / MBA em Angular**, construída com **Angular v22+**, **Signals**, **Signal Forms**, **arquitetura LIFT** e **Supabase** (PostgreSQL, GoTrue Auth, PostgREST, Row Level Security e RPCs transacionais).
 
-```bash
-ng serve
-```
+O sistema gerencia integralmente o fluxo de uma clínica médica com **controle de acesso por perfil (RBAC)** e **interface segregada em dois shells**: um **ERP administrativo** para a equipe interna (`MainLayout`) e um **Portal minimalista** exclusivo para pacientes (`PatientLayout`).
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+---
 
-## Code scaffolding
+## ✨ Funcionalidades por Perfil
 
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
+| Perfil | Shell | Principais Recursos |
+| :--- | :--- | :--- |
+| **Recepcionista** | ERP (`MainLayout`) | Torre de Controle do turno, cadastro/edição/inativação de pacientes, agenda médica por turnos (08h–12h e 13h30–19h), check-in com triagem pelo **Protocolo de Manchester**, controle de atrasos/faltas auditado e resolução de reagendamentos do portal. |
+| **Médico** | ERP (`MainLayout`) | Painel clínico priorizado por risco (Manchester), modo consulta da própria agenda, prontuário completo (**Anamnese contínua**, evolução, **Diagnóstico/CID-10** e histórico), **Receituário híbrido** (estoque da clínica + farmácia externa), análise de **reemissões retroativas** e solicitação de re-estoque. |
+| **Gerente de Estoque** | ERP (`MainLayout`) | Catálogo de medicamentos com alertas de reposição, entradas/saídas/ajustes via RPC atômica, aprovação/recebimento de pedidos de compra e **Auditoria Imutável** de movimentações. |
+| **Paciente** | Portal (`PatientLayout`) | Visão inicial com próxima consulta e resumo de receitas, visualização da **Ficha de Saúde (Anamnese)** em modo leitura, agendamento online via vitrine de especialistas com disponibilidade segura (LGPD), pedido de reagendamento/cancelamento (com aviso da regra de 2h) e acompanhamento de receituários com trava de validade e **solicitação de reemissão**. |
 
-```bash
-ng generate component component-name
-```
+---
 
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+## 🧰 Destaques Técnicos & Arquitetura
 
-```bash
-ng generate --help
-```
+- **Angular v22+ Moderno:** 100% Standalone Components, controle de fluxo nativo (`@if`, `@for`, `@switch`), `@Service()`, `inject()`, `input()`, `output()`, `model()`, `computed()`, `linkedSignal()`, `effect((onCleanup) => ...)` e lazy loading por feature com `canMatch`.
+- **Signal Forms (`@angular/forms/signals`):** utilizado nos formulários de domínio com validação baseada em schema e atributos ARIA (`aria-invalid`, `aria-describedby`, `role="alert"`).
+- **Relógio Reativo (`ClockService`):** atualização periódica e via `visibilitychange` para indicadores de turno, atrasos, idade do paciente e validade de receituários.
+- **Segurança & Integridade no Banco:** políticas granulares de **RLS** no Supabase, funções **RPC transacionais** com `FOR UPDATE` e triggers SQL de validação (schema completo e idempotente em [`src/database/init.sql`](./src/database/init.sql)).
+- **Acessibilidade & Tema:** suporte a Dark/Light Mode com persistência e View Transitions API, foco gerenciado em drawers/diálogos e conformidade WCAG AA.
+- **Qualidade Automatizada:** 62 arquivos de teste (**289 testes unitários e de integração** com Vitest + `HttpTestingController`) e ESLint com regras de acessibilidade de templates.
 
-## Building
+---
 
-To build the project run:
+## 📋 Pré-requisitos
 
-```bash
-ng build
-```
+Antes de começar, certifique-se de ter instalado na máquina:
 
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
+- **Git** (para clonar o repositório)
+- **Node.js `v26.13.1`** *(versão exigida pelo Angular CLI 22.2.7 — o projeto inclui um arquivo [`.nvmrc`](./.nvmrc) para facilitar a troca automática)*
+- **npm `v11+`** *(instalado automaticamente junto com o Node.js)*
 
-## Running unit tests
+> 💡 **Sobre o Backend (Supabase):** a aplicação já vem configurada em [`src/environments/environment.ts`](./src/environments/environment.ts) apontando para a instância do Supabase na nuvem com os dados de demonstração pré-carregados. **Não é necessário instalar banco de dados local** para avaliar a aplicação. Caso deseje replicar o banco em uma instância própria, basta executar o script idempotente [`src/database/init.sql`](./src/database/init.sql) no SQL Editor do Supabase.
 
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
+---
 
-```bash
-ng test
-```
+## 🚀 Como Baixar e Executar o Projeto
 
-## Running end-to-end tests
+Escolha abaixo o passo a passo correspondente ao seu sistema operacional:
 
-For end-to-end (e2e) testing, run:
+<details open>
+<summary><h3>🪟 Windows (PowerShell / Terminal)</h3></summary>
 
-```bash
-ng e2e
-```
+1. **Instale o Node.js `v26.13.1`** (recomendado via [nvm-windows](https://github.com/coreybutler/nvm-windows/releases) ou instalador oficial em [nodejs.org](https://nodejs.org/)):
+   ```powershell
+   nvm install 26.13.1
+   nvm use 26.13.1
+   node -v
+   # Saída esperada: v26.13.1
+   ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+2. **Clone o repositório e acesse a pasta do projeto:**
+   ```powershell
+   git clone https://github.com/BrenoLeiriaoNeto/clinica-angular.git
+   cd clinica-angular
+   ```
 
-## Additional Resources
+3. **Instale as dependências:**
+   ```powershell
+   npm install
+   ```
 
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+4. **Inicie o servidor de desenvolvimento:**
+   ```powershell
+   npm start
+   ```
+
+5. **Acesse no navegador:** abra `http://localhost:4200/`
+
+</details>
+
+<details>
+<summary><h3>🐧 Linux (Ubuntu, Fedora, Arch, etc.)</h3></summary>
+
+1. **Instale e ative o Node.js `v26.13.1` via NVM** (caso ainda não tenha o NVM, instale seguindo [nvm-sh/nvm](https://github.com/nvm-sh/nvm)):
+   ```bash
+   nvm install 26.13.1
+   nvm use 26.13.1
+   node -v
+   # Saída esperada: v26.13.1
+   ```
+
+2. **Clone o repositório e acesse a pasta do projeto:**
+   ```bash
+   git clone https://github.com/BrenoLeiriaoNeto/clinica-angular.git
+   cd clinica-angular
+   ```
+
+3. **Ative a versão do `.nvmrc` e instale as dependências:**
+   ```bash
+   nvm use
+   npm install
+   ```
+
+4. **Inicie o servidor de desenvolvimento:**
+   ```bash
+   npm start
+   ```
+
+5. **Acesse no navegador:** abra `http://localhost:4200/`
+
+</details>
+
+<details>
+<summary><h3>🍎 macOS (Zsh / Terminal)</h3></summary>
+
+1. **Instale e ative o Node.js `v26.13.1` via NVM** (ou Homebrew + NVM):
+   ```zsh
+   nvm install 26.13.1
+   nvm use 26.13.1
+   node -v
+   # Saída esperada: v26.13.1
+   ```
+
+2. **Clone o repositório e acesse a pasta do projeto:**
+   ```zsh
+   git clone https://github.com/BrenoLeiriaoNeto/clinica-angular.git
+   cd clinica-angular
+   ```
+
+3. **Ative a versão do `.nvmrc` e instale as dependências:**
+   ```zsh
+   nvm use
+   npm install
+   ```
+
+4. **Inicie o servidor de desenvolvimento:**
+   ```zsh
+   npm start
+   ```
+
+5. **Acesse no navegador:** abra `http://localhost:4200/`
+
+</details>
+
+---
+
+## 🔐 Contas de Demonstração (Avaliação)
+
+Na própria tela de **Login** (`http://localhost:4200/login`), existem **botões de acesso rápido** que preenchem automaticamente o e-mail e a senha de cada perfil. Se preferir digitar manualmente, utilize as credenciais abaixo:
+
+| Perfil | Nome | E-mail | Senha | Rota Inicial |
+| :--- | :--- | :--- | :--- | :--- |
+| **Recepcionista** | Camila Andrade | `recepcao@medicore.com` | `Clinica@2026` | `/dashboard` |
+| **Médico** | Dr. Henrique Vasconcelos | `medico@medicore.com` | `Clinica@2026` | `/dashboard` |
+| **Ger. de Estoque** | Roberto Silva | `estoque@medicore.com` | `Clinica@2026` | `/estoque` |
+| **Paciente** | Lucas Mendes | `paciente@medicore.com` | `Clinica@2026` | `/meu-portal` |
+
+---
+
+## 🛠️ Comandos Úteis (`npm` & Angular CLI)
+
+> Todos os comandos abaixo devem ser executados na raiz do projeto com **Node.js `v26.13.1`** ativo.
+
+| Comando (`npm`) | Equivalente (`ng`) | Descrição |
+| :--- | :--- | :--- |
+| `npm start` | `npx ng serve` | Sobe o servidor de desenvolvimento com hot reload em `http://localhost:4200/`. |
+| `npm run build` | `npx ng build` | Gera o build otimizado de produção em `dist/infnet-angular-entrega/`. |
+| `npm run watch` | `npx ng build --watch --configuration development` | Compila em modo desenvolvimento observando alterações nos arquivos. |
+| `npm test` | `npx ng test` | Executa a suíte de testes unitários e de integração (Vitest) em modo interativo. |
+| `npx ng test --watch=false` | — | Executa todos os **289 testes** uma única vez (ideal para CI/avaliação rápida). |
+| `npm run lint` | `npx ng lint` | Executa o ESLint + `angular-eslint` em todos os arquivos `.ts` e `.html`. |
+| `npx ngc -p tsconfig.app.json --noEmit` | — | Valida a compilação estrita do TypeScript e dos templates Angular sem emitir arquivos. |
+
+---
+
+## 📚 Documentação Complementar
+
+- [**DESCRITIVO.md**](./DESCRITIVO.md) — Arquitetura detalhada, fluxos de negócio, registro de desafios superados e uso crítico de IA.
+- [**src/database/init.sql**](./src/database/init.sql) — Script SQL completo (tabelas, índices, triggers, RPCs atômicas, RLS e seeds).

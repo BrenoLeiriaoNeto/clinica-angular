@@ -4,6 +4,9 @@ import { AuthService } from '../../auth/auth.service';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Button } from '@openng/optimus-ui/button';
 import { Tag } from '@openng/optimus-ui/tag';
+import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
+import { ConsultasService } from '../../../features/consultas/services/consultas.service';
+import { ReceituariosService } from '../../../features/consultas/services/receituarios.service';
 
 export interface NavItem {
   label: string;
@@ -92,6 +95,9 @@ export class Sidebar {
   private readonly authService = inject(AuthService);
   private readonly router = inject(Router);
   private readonly hostRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly anamneseService = inject(AnamneseService);
+  private readonly consultasService = inject(ConsultasService);
+  private readonly receituariosService = inject(ReceituariosService);
 
   readonly mobileOpen = input<boolean>(false);
   readonly closeMobile = output<void>();
@@ -111,14 +117,25 @@ export class Sidebar {
     return NAV_ITEMS.filter((item) => item.roles.includes(role));
   });
 
+  protected readonly closeBtnPt = {
+    root: { style: { color: 'var(--app-sidebar-text)' } },
+  };
+
+  protected readonly roleTagPt = {
+    root: { style: { fontSize: '0.7rem', letterSpacing: '0.03em' } },
+  };
+
   protected onNavigate(): void {
     this.closeMobile.emit();
   }
 
   protected onLogout(): void {
+    this.anamneseService.clear();
+    this.consultasService.clearCurrent();
+    this.receituariosService.clear();
     this.closeMobile.emit();
     this.authService.logout();
-    this.router.navigateByUrl('/login');
+    void this.router.navigateByUrl('/login');
   }
 
   focusDrawer(): void {

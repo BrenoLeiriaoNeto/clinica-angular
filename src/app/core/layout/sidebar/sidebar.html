@@ -24,6 +24,7 @@
       severity="secondary"
       ariaLabel="Fechar menu de navegação"
       styleClass="sidebar__close-btn"
+      [pt]="closeBtnPt"
       (onClick)="closeMobile.emit()"
     />
   </div>
@@ -36,6 +37,7 @@
       <p-tag
         [value]="roleLabel()"
         severity="info"
+        [pt]="roleTagPt"
         class="sidebar__role-tag"
       />
       <strong class="sidebar__user-name">{{ user.fullName }}</strong>

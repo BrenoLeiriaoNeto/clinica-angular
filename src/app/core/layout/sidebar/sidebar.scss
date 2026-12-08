@@ -1,5 +1,5 @@
-@use 'variables' as *;
-@use 'mixins' as *;
+@use "variables" as *;
+@use "mixins" as *;
 
 .sidebar {
   width: 260px;
@@ -17,7 +17,7 @@
   top: $space-md;
   z-index: 40;
 
-  @include respond-down('md') {
+  @include respond-down("md") {
     position: fixed;
     inset: 0 auto 0 0;
     margin: 0;
@@ -41,7 +41,7 @@
     margin-bottom: $space-md;
     border-bottom: 1px solid var(--app-sidebar-divider);
 
-    @include respond-down('md') {
+    @include respond-down("md") {
       display: flex;
     }
   }
@@ -62,10 +62,6 @@
     }
   }
 
-  :host ::ng-deep &__close-btn {
-    color: var(--app-sidebar-text);
-  }
-
   &__profile {
     padding: $space-sm $space-md;
     border-radius: 12px;
@@ -75,11 +71,6 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 4px;
-  }
-
-  :host ::ng-deep &__role-tag {
-    font-size: 0.7rem;
-    letter-spacing: 0.03em;
   }
 
   &__user-name {

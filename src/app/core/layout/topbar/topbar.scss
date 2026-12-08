@@ -1,5 +1,5 @@
-@use 'variables' as *;
-@use 'mixins' as *;
+@use "variables" as *;
+@use "mixins" as *;
 
 .topbar {
   position: sticky;
@@ -18,7 +18,7 @@
   );
   pointer-events: none;
 
-  @include respond-down('md') {
+  @include respond-down("md") {
     grid-template-columns: 1fr auto;
     padding: $space-sm $space-md;
   }
@@ -32,7 +32,7 @@
   &__center {
     justify-self: center;
 
-    @include respond-down('md') {
+    @include respond-down("md") {
       display: none;
     }
   }
@@ -61,7 +61,7 @@
     &--breadcrumb {
       padding-left: 0.85rem;
 
-      @include respond-down('md') {
+      @include respond-down("md") {
         padding-left: 0.45rem;
       }
     }
@@ -72,10 +72,10 @@
     }
   }
 
-  :host ::ng-deep &__menu-btn {
+  &__menu-trigger {
     display: none;
 
-    @include respond-down('md') {
+    @include respond-down("md") {
       display: inline-flex;
     }
   }
@@ -98,7 +98,7 @@
     height: 16px;
     background: var(--app-surface-border, $surface-border);
 
-    @include respond-down('lg') {
+    @include respond-down("lg") {
       display: none;
     }
   }
@@ -117,7 +117,7 @@
       color: var(--app-primary-color, $primary-color);
     }
 
-    @include respond-down('lg') {
+    @include respond-down("lg") {
       display: none;
     }
   }
@@ -128,7 +128,7 @@
     color: var(--app-text-muted, $text-muted);
     padding-right: 2px;
 
-    @include respond-down('sm') {
+    @include respond-down("sm") {
       display: none;
     }
   }

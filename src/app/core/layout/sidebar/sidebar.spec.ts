@@ -5,6 +5,9 @@ import { appConfig } from '../../../app.config';
 import { AuthService } from '../../auth/auth.service';
 import { UserProfile, UserRole } from '../../models/auth.model';
 import { Sidebar } from './sidebar';
+import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
+import { ConsultasService } from '../../../features/consultas/services/consultas.service';
+import { ReceituariosService } from '../../../features/consultas/services/receituarios.service';
 
 describe('Sidebar', () => {
   let fixture: ComponentFixture<Sidebar>;
@@ -26,13 +29,26 @@ describe('Sidebar', () => {
     logout: vi.fn(),
   };
 
+  const anamneseClearSpy = vi.fn();
+  const consultasClearSpy = vi.fn();
+  const receituariosClearSpy = vi.fn();
+
   beforeEach(async () => {
     currentRoleSignal.set('MEDICO');
     authServiceMock.logout.mockClear();
+    anamneseClearSpy.mockClear();
+    consultasClearSpy.mockClear();
+    receituariosClearSpy.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [Sidebar],
-      providers: [...appConfig.providers, { provide: AuthService, useValue: authServiceMock }],
+      providers: [
+        ...appConfig.providers,
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: AnamneseService, useValue: { clear: anamneseClearSpy } },
+        { provide: ConsultasService, useValue: { clearCurrent: consultasClearSpy } },
+        { provide: ReceituariosService, useValue: { clear: receituariosClearSpy } },
+      ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
@@ -47,7 +63,13 @@ describe('Sidebar', () => {
       fixture.nativeElement.querySelectorAll('.sidebar__link') as NodeListOf<HTMLAnchorElement>,
     ).map((el) => el.textContent?.trim());
 
-    expect(links).toEqual(['Dashboard', 'Agenda Médica', 'Receituários', 'Estoque', 'Pedidos de Compra']);
+    expect(links).toEqual([
+      'Dashboard',
+      'Agenda Médica',
+      'Receituários',
+      'Estoque',
+      'Pedidos de Compra',
+    ]);
     expect(links).not.toContain('Meu Portal');
   });
 
@@ -62,12 +84,15 @@ describe('Sidebar', () => {
     expect(links).toEqual(['Meu Portal', 'Minhas Consultas', 'Meus Receituários']);
   });
 
-  it('logs out and redirects to /login when clicking the logout button', () => {
+  it('clears clinical caches, logs out and redirects to /login when clicking the logout button', () => {
     const logoutBtn = fixture.nativeElement.querySelector(
       '.sidebar__footer button',
     ) as HTMLButtonElement;
     logoutBtn.click();
 
+    expect(anamneseClearSpy).toHaveBeenCalledTimes(1);
+    expect(consultasClearSpy).toHaveBeenCalledTimes(1);
+    expect(receituariosClearSpy).toHaveBeenCalledTimes(1);
     expect(authServiceMock.logout).toHaveBeenCalledTimes(1);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
   });
