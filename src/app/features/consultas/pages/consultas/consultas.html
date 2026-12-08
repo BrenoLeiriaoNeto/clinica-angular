@@ -1,0 +1,416 @@
+<section class="page-container">
+  <app-page-header
+    title="Consultório & Atendimentos"
+    subtitle="Anamnese clínica, evolução, diagnóstico estruturado e histórico do paciente"
+  >
+    <p-button
+      type="button"
+      label="Atualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="
+        agendamentosService.isLoading() ||
+        consultasService.isLoading() ||
+        receituariosService.isLoading()
+      "
+      (onClick)="reload()"
+    />
+    <p-button
+      type="button"
+      label="Voltar ao Painel"
+      icon="pi pi-home"
+      severity="secondary"
+      [outlined]="true"
+      routerLink="/dashboard"
+    />
+  </app-page-header>
+
+  @if (
+    actionError() ||
+      agendamentosService.error() ||
+      consultasService.error() ||
+      receituariosService.error();
+    as errMsg
+  ) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errMsg }}
+      </p-message>
+    </div>
+  }
+
+  <div
+    class="consulta-tabs"
+    role="tablist"
+    aria-label="Modo do consultório"
+  >
+    <button
+      type="button"
+      role="tab"
+      id="view-consultorio"
+      aria-controls="section-consultorio"
+      class="consulta-tabs__btn"
+      [class.consulta-tabs__btn--active]="workspaceView() === 'CONSULTORIO'"
+      [attr.aria-selected]="workspaceView() === 'CONSULTORIO'"
+      (click)="workspaceView.set('CONSULTORIO')"
+    >
+      <i
+        class="pi pi-briefcase"
+        aria-hidden="true"
+      ></i>
+      Atendimentos do Consultório
+    </button>
+    <button
+      type="button"
+      role="tab"
+      id="view-reemissoes"
+      aria-controls="section-reemissoes"
+      class="consulta-tabs__btn"
+      [class.consulta-tabs__btn--active]="workspaceView() === 'REEMISSOES'"
+      [attr.aria-selected]="workspaceView() === 'REEMISSOES'"
+      (click)="workspaceView.set('REEMISSOES')"
+    >
+      <i
+        class="pi pi-refresh"
+        aria-hidden="true"
+      ></i>
+      Solicitações de Reemissão ({{ pendingRenewalsCount() }})
+    </button>
+  </div>
+
+  <div
+    id="section-reemissoes"
+    role="tabpanel"
+    aria-labelledby="view-reemissoes"
+    [hidden]="workspaceView() !== 'REEMISSOES'"
+  >
+    <app-reemissoes-medico-panel />
+  </div>
+  <div
+    id="section-consultorio"
+    role="tabpanel"
+    aria-labelledby="view-consultorio"
+    [hidden]="workspaceView() !== 'CONSULTORIO'"
+  >
+    @if (agendamentosService.isLoading() && meusAtendimentos().length === 0) {
+      <div
+        class="surface-card state-box"
+        role="status"
+        aria-live="polite"
+      >
+        <i
+          class="pi pi-spin pi-spinner"
+          aria-hidden="true"
+        ></i>
+        <p>Carregando atendimentos do consultório...</p>
+      </div>
+    } @else if (meusAtendimentos().length === 0) {
+      <div class="surface-card state-box">
+        <i
+          class="pi pi-calendar-minus"
+          aria-hidden="true"
+        ></i>
+        <p>Nenhum atendimento ativo ou recente encontrado na sua agenda.</p>
+        <p-button
+          type="button"
+          label="Ver Minha Agenda"
+          icon="pi pi-calendar"
+          size="small"
+          routerLink="/agendamentos"
+        />
+      </div>
+    } @else {
+      <div class="consultas-layout">
+        <!-- BARRA LATERAL: FILA DE ATENDIMENTOS DO MÉDICO -->
+        <aside
+          class="surface-card queue-sidebar"
+          aria-labelledby="fila-consultorio-heading"
+        >
+          <div class="section-heading">
+            <div>
+              <h2 id="fila-consultorio-heading">Atendimentos</h2>
+              <span>{{ meusAtendimentos().length }} registro(s)</span>
+            </div>
+          </div>
+
+          <ul
+            class="queue-list"
+            aria-label="Selecionar atendimento do consultório"
+          >
+            @for (ag of meusAtendimentos(); track ag.id) {
+              <li>
+                <button
+                  type="button"
+                  class="queue-item"
+                  [class.queue-item--active]="ag.id === selectedAgendamentoId()"
+                  [attr.aria-current]="ag.id === selectedAgendamentoId() ? 'true' : null"
+                  (click)="selectAgendamento(ag.id)"
+                >
+                  <div class="queue-item__top">
+                    <strong>{{ ag.paciente?.nome_completo ?? 'Paciente' }}</strong>
+                    <span>{{ ag.data_hora_inicio | date: 'dd/MM HH:mm' }}</span>
+                  </div>
+                  <app-status-badge [status]="ag.status" />
+                </button>
+              </li>
+            }
+          </ul>
+        </aside>
+
+        <!-- ÁREA PRINCIPAL DA CONSULTA -->
+        <div class="consulta-workspace">
+          @if (selectedAgendamento(); as ag) {
+            <app-patient-context-banner
+              [agendamento]="ag"
+              [tipoSanguineo]="bannerTipoSanguineo()"
+              [alergias]="bannerAlergias()"
+              [isStarting]="consultasService.isSubmitting()"
+              (startConsultation)="onStartConsultation($event)"
+            />
+
+            <div
+              class="consulta-tabs"
+              role="tablist"
+              aria-label="Seções do atendimento clínico"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="tab-diagnostico"
+                aria-controls="panel-diagnostico"
+                class="consulta-tabs__btn"
+                [class.consulta-tabs__btn--active]="activeTab() === 'DIAGNOSTICO'"
+                [attr.aria-selected]="activeTab() === 'DIAGNOSTICO'"
+                (click)="switchTab('DIAGNOSTICO')"
+              >
+                <i
+                  class="pi pi-file-edit"
+                  aria-hidden="true"
+                ></i>
+                Diagnóstico
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-anamnese"
+                aria-controls="panel-anamnese"
+                class="consulta-tabs__btn"
+                [class.consulta-tabs__btn--active]="activeTab() === 'ANAMNESE'"
+                [attr.aria-selected]="activeTab() === 'ANAMNESE'"
+                (click)="switchTab('ANAMNESE')"
+              >
+                <i
+                  class="pi pi-heart"
+                  aria-hidden="true"
+                ></i>
+                Anamnese
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-receituario"
+                aria-controls="panel-receituario"
+                class="consulta-tabs__btn"
+                [class.consulta-tabs__btn--active]="activeTab() === 'RECEITUARIO'"
+                [attr.aria-selected]="activeTab() === 'RECEITUARIO'"
+                (click)="switchTab('RECEITUARIO')"
+              >
+                <i
+                  class="pi pi-list"
+                  aria-hidden="true"
+                ></i>
+                Receituário
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                id="tab-historico"
+                aria-controls="panel-historico"
+                class="consulta-tabs__btn"
+                [class.consulta-tabs__btn--active]="activeTab() === 'HISTORICO'"
+                [attr.aria-selected]="activeTab() === 'HISTORICO'"
+                (click)="switchTab('HISTORICO')"
+              >
+                <i
+                  class="pi pi-history"
+                  aria-hidden="true"
+                ></i>
+                Histórico ({{ historicoAnterior().length }})
+              </button>
+            </div>
+
+            <div
+              id="panel-diagnostico"
+              role="tabpanel"
+              aria-labelledby="tab-diagnostico"
+              [hidden]="activeTab() !== 'DIAGNOSTICO'"
+            >
+              @if (consultasService.isLoading() && !currentConsulta()) {
+                <div
+                  class="surface-card state-box"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <i
+                    class="pi pi-spin pi-spinner"
+                    aria-hidden="true"
+                  ></i>
+                  <p>Carregando prontuário da consulta...</p>
+                </div>
+              } @else if (currentConsulta(); as consulta) {
+                <app-diagnostico-panel
+                  [consulta]="consulta"
+                  [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                  (consultaFinalized)="onConsultaFinalized()"
+                />
+              } @else {
+                <section class="surface-card state-box">
+                  <i
+                    class="pi pi-play-circle"
+                    aria-hidden="true"
+                  ></i>
+                  @if (ag.status === 'CONFIRMADO') {
+                    <p>
+                      Paciente confirmado na recepção. Clique em
+                      <strong>Iniciar Atendimento</strong>
+                      para abrir o prontuário desta consulta e chamar o paciente ao consultório.
+                    </p>
+                    <p-button
+                      type="button"
+                      label="Iniciar Atendimento Agora"
+                      icon="pi pi-play"
+                      [loading]="consultasService.isSubmitting()"
+                      (onClick)="onStartConsultation(ag)"
+                    />
+                  } @else {
+                    <p>
+                      Este agendamento ainda não teve o check-in confirmado pela recepção. Você já
+                      pode consultar a
+                      <strong>Anamnese</strong>
+                      ou o
+                      <strong>Histórico</strong>
+                      do paciente enquanto aguarda.
+                    </p>
+                  }
+                </section>
+              }
+            </div>
+
+            <div
+              id="panel-anamnese"
+              role="tabpanel"
+              aria-labelledby="tab-anamnese"
+              [hidden]="activeTab() !== 'ANAMNESE'"
+            >
+              @if (visitedTabs().has('ANAMNESE')) {
+                <app-anamnese-panel
+                  [pacienteId]="ag.paciente_id"
+                  [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                />
+              }
+            </div>
+
+            <div
+              id="panel-receituario"
+              role="tabpanel"
+              aria-labelledby="tab-receituario"
+              [hidden]="activeTab() !== 'RECEITUARIO'"
+            >
+              @if (visitedTabs().has('RECEITUARIO')) {
+                @if (currentConsulta(); as consulta) {
+                  <app-receituario-panel
+                    [consulta]="consulta"
+                    [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                    [alergias]="bannerAlergias()"
+                  />
+                } @else {
+                  <section class="surface-card state-box">
+                    <i
+                      class="pi pi-file"
+                      aria-hidden="true"
+                    ></i>
+                    <p>
+                      Inicie o atendimento na aba
+                      <strong>Diagnóstico</strong>
+                      para liberar a emissão de receituário para esta consulta.
+                    </p>
+                  </section>
+                }
+              }
+            </div>
+
+            <div
+              id="panel-historico"
+              role="tabpanel"
+              aria-labelledby="tab-historico"
+              [hidden]="activeTab() !== 'HISTORICO'"
+            >
+              <section
+                class="surface-card"
+                aria-labelledby="hist-clinico-heading"
+              >
+                <div class="section-heading">
+                  <div>
+                    <h2 id="hist-clinico-heading">Consultas Anteriores Finalizadas</h2>
+                    <span>Registros clínicos de atendimentos prévios deste paciente</span>
+                  </div>
+                </div>
+
+                @if (historicoAnterior().length === 0) {
+                  <div class="state-box">
+                    <i
+                      class="pi pi-folder-open"
+                      aria-hidden="true"
+                    ></i>
+                    <p>Nenhuma consulta anterior finalizada para este paciente.</p>
+                  </div>
+                } @else {
+                  <div class="history-list">
+                    @for (item of historicoAnterior(); track item.id) {
+                      <article class="history-card">
+                        <div class="history-card__top">
+                          <strong>
+                            {{ item.finalizada_em | date: 'dd/MM/yyyy HH:mm' }}
+                          </strong>
+                          <span>
+                            {{ item.medico?.nome_completo ?? 'Médico' }}
+                            @if (item.medico?.especialidade) {
+                              • {{ item.medico.especialidade }}
+                            }
+                          </span>
+                        </div>
+                        <p class="history-card__diag">
+                          <strong>Diagnóstico:</strong>
+                          @if (item.cid_codigo) {
+                            [{{ item.cid_codigo }}]
+                          }
+                          {{ item.diagnostico }}
+                        </p>
+                        @if (item.conduta_orientacoes) {
+                          <p class="history-card__conduta">
+                            <strong>Conduta:</strong>
+                            {{ item.conduta_orientacoes }}
+                          </p>
+                        }
+                      </article>
+                    }
+                  </div>
+                }
+              </section>
+            </div>
+          }
+        </div>
+      </div>
+    }
+  </div>
+</section>

@@ -1,0 +1,19 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.qty-delta {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+
+  &--pos {
+    color: var(--app-status-success);
+  }
+
+  &--neg {
+    color: var(--app-status-danger);
+  }
+
+  &--neutral {
+    color: $primary-color;
+  }
+}

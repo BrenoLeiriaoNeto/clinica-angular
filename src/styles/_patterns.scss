@@ -1,0 +1,453 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.kpi-card {
+  background: $surface-card;
+  border: 1px solid $surface-border;
+  border-radius: $radius-lg;
+  padding: $space-md $space-lg;
+  display: flex;
+  flex-direction: column;
+  gap: $space-xs;
+
+  &__label {
+    font-size: 0.8rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    color: $text-muted;
+  }
+
+  &__value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: $text-color;
+    line-height: 1.2;
+  }
+
+  &__hint {
+    font-size: 0.78rem;
+    color: $text-muted;
+  }
+
+  &--danger {
+    border-left: 4px solid var(--app-status-danger);
+
+    .kpi-card__value {
+      color: var(--app-status-danger);
+    }
+  }
+
+  &--warn {
+    border-left: 4px solid var(--app-status-warn);
+
+    .kpi-card__value {
+      color: var(--app-status-warn);
+    }
+  }
+
+  &--info {
+    border-left: 4px solid $primary-color;
+  }
+
+  &--success {
+    border-left: 4px solid var(--app-status-success);
+  }
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-md;
+  margin-bottom: $space-md;
+
+  &__search {
+    flex: 1 1 260px;
+    min-width: 220px;
+
+    input {
+      width: 100%;
+    }
+  }
+
+  &__select {
+    min-width: 190px;
+    padding: 0.6rem 0.75rem;
+    border-radius: $radius-md;
+    border: 1px solid $surface-border;
+    background: $surface-card;
+    color: $text-color;
+    font-size: 0.9rem;
+    font-family: inherit;
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 1px;
+      border-color: $primary-color;
+    }
+
+    option {
+      background: $surface-card;
+      color: $text-color;
+    }
+  }
+
+  &__checkbox {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-xs;
+    font-size: 0.88rem;
+    color: $text-color;
+    cursor: pointer;
+    user-select: none;
+
+    input {
+      accent-color: $primary-color;
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__meta {
+    margin-left: auto;
+    font-size: 0.82rem;
+    color: $text-muted;
+
+    @include respond-down(md) {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+}
+
+.table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid $surface-border;
+  border-radius: $radius-md;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+
+  th,
+  td {
+    padding: 0.75rem $space-md;
+    text-align: left;
+    border-bottom: 1px solid $surface-border;
+    vertical-align: middle;
+  }
+
+  thead th {
+    background: var(--app-table-header-bg);
+    color: $text-muted;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    white-space: nowrap;
+  }
+
+  tbody tr {
+    transition: background-color 0.15s ease;
+
+    &:last-child td {
+      border-bottom: none;
+    }
+
+    &:hover {
+      background: var(--app-table-row-hover);
+    }
+  }
+
+  &__row--alert {
+    background: var(--app-table-row-alert);
+  }
+
+  &__row--inactive {
+    opacity: 0.72;
+  }
+
+  &__primary {
+    font-weight: 600;
+    color: $text-color;
+    display: block;
+  }
+
+  &__secondary {
+    font-size: 0.8rem;
+    color: $text-muted;
+    display: block;
+  }
+
+  &__code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: $primary-color;
+    white-space: nowrap;
+  }
+
+  &__link {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover .data-table__primary,
+    &:focus-visible .data-table__primary {
+      color: $primary-color;
+      text-decoration: underline;
+    }
+  }
+
+  &__num {
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  &__actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: $space-xs;
+    white-space: nowrap;
+  }
+}
+
+.state-box {
+  padding: $space-2xl $space-md;
+  text-align: center;
+  color: $text-muted;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: $space-sm;
+
+  i {
+    font-size: 2rem;
+    opacity: 0.7;
+  }
+
+  p {
+    margin: 0;
+    max-width: 440px;
+  }
+}
+
+.section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: $space-sm;
+  margin-bottom: $space-md;
+
+  h2 {
+    margin: 0;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: $text-color;
+  }
+
+  span {
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+}
+
+.detail-back {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-xs;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: $text-muted;
+  text-decoration: none;
+  width: fit-content;
+
+  &:hover,
+  &:focus-visible {
+    color: $primary-color;
+  }
+}
+
+.detail-meta {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: $space-md;
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: $space-xs;
+
+    dt {
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: $text-muted;
+    }
+
+    dd {
+      margin: 0;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: $text-color;
+    }
+  }
+}
+
+.confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+
+  p {
+    margin: 0;
+    line-height: 1.5;
+    color: $text-color;
+  }
+
+  &__actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: $space-sm;
+    padding-top: $space-sm;
+    border-top: 1px solid $surface-border;
+  }
+}
+
+.triage-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+
+  &--emergency {
+    background: color-mix(in srgb, #{$triage-emergency} 12%, transparent);
+    color: var(--app-triage-emergency-text);
+    border: 1px solid color-mix(in srgb, #{$triage-emergency} 45%, transparent);
+  }
+
+  &--very-urgent {
+    background: color-mix(in srgb, #{$triage-very-urgent} 12%, transparent);
+    color: var(--app-triage-very-urgent-text);
+    border: 1px solid color-mix(in srgb, #{$triage-very-urgent} 45%, transparent);
+  }
+
+  &--urgent {
+    background: color-mix(in srgb, #{$triage-urgent} 16%, transparent);
+    color: var(--app-triage-urgent-text);
+    border: 1px solid color-mix(in srgb, #{$triage-urgent} 55%, transparent);
+  }
+
+  &--standard {
+    background: color-mix(in srgb, #{$triage-standard} 12%, transparent);
+    color: var(--app-triage-standard-text);
+    border: 1px solid color-mix(in srgb, #{$triage-standard} 45%, transparent);
+  }
+
+  &--non-urgent {
+    background: color-mix(in srgb, #{$triage-non-urgent} 12%, transparent);
+    color: var(--app-triage-non-urgent-text);
+    border: 1px solid color-mix(in srgb, #{$triage-non-urgent} 45%, transparent);
+  }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.overdue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.55rem;
+  border-radius: 9999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: color-mix(in srgb, #{$triage-emergency} 12%, transparent);
+  color: var(--app-triage-emergency-text);
+  border: 1px solid color-mix(in srgb, #{$triage-emergency} 45%, transparent);
+
+  i {
+    font-size: 0.72rem;
+  }
+}
+
+.audit-caption {
+  margin: 0;
+  font-size: 0.76rem;
+  color: $text-muted;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  i {
+    font-size: 0.72rem;
+  }
+}
+
+.shift-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: $space-sm;
+
+  &__detail {
+    font-size: 0.85rem;
+    color: $text-muted;
+  }
+}
+
+.shift-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.75rem;
+  border-radius: 9999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  border: 1px solid $surface-border;
+  background: $surface-card;
+  color: $text-color;
+
+  &__dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 9999px;
+    background: currentColor;
+  }
+
+  &--active {
+    color: var(--app-status-success);
+    border-color: color-mix(in srgb, var(--app-status-success) 45%, transparent);
+    background: color-mix(in srgb, var(--app-status-success) 10%, transparent);
+  }
+
+  &--break {
+    color: var(--app-status-warn);
+    border-color: color-mix(in srgb, var(--app-status-warn) 45%, transparent);
+    background: color-mix(in srgb, var(--app-status-warn) 10%, transparent);
+  }
+
+  &--closed {
+    color: $text-muted;
+    background: var(--app-surface-subtle);
+  }
+}

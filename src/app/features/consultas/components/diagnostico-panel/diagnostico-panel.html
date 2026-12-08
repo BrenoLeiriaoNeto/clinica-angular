@@ -1,0 +1,259 @@
+<section
+  class="surface-card diagnostico-panel"
+  aria-labelledby="diagnostico-heading"
+>
+  <div class="section-heading">
+    <div>
+      <h2 id="diagnostico-heading">Evolução Clínica e Diagnóstico</h2>
+      <span>
+        @if (isFinalized()) {
+          Registro clínico encerrado em {{ consulta().finalizada_em | date: 'dd/MM/yyyy HH:mm' }}
+        } @else {
+          Atendimento em andamento • iniciado em {{ consulta().iniciada_em | date: 'HH:mm' }}
+        }
+      </span>
+    </div>
+
+    @if (isFinalized()) {
+      <span class="diagnostico-panel__locked">
+        <i
+          class="pi pi-lock"
+          aria-hidden="true"
+        ></i>
+        Prontuário finalizado
+      </span>
+    }
+  </div>
+
+  @if (submitError()) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ submitError()! }}
+      </p-message>
+    </div>
+  }
+
+  @if (isFinalized()) {
+    <dl class="diagnostico-panel__readonly">
+      <div class="diagnostico-panel__block">
+        <dt>Queixa Principal e Evolução Clínica</dt>
+        <dd>{{ consulta().queixa_evolucao || 'Não informado.' }}</dd>
+      </div>
+
+      <div class="diagnostico-panel__block diagnostico-panel__block--highlight">
+        <dt>
+          Diagnóstico Clínico
+          @if (consulta().cid_codigo; as cid) {
+            <span class="diagnostico-panel__cid">CID-10: {{ cid }}</span>
+          }
+        </dt>
+        <dd>{{ consulta().diagnostico }}</dd>
+      </div>
+
+      <div class="diagnostico-panel__block">
+        <dt>Conduta e Orientações ao Paciente</dt>
+        <dd>{{ consulta().conduta_orientacoes || 'Sem orientações adicionais registradas.' }}</dd>
+      </div>
+    </dl>
+  } @else {
+    <form
+      class="dialog-form"
+      (submit)="onRequestFinish($event)"
+      novalidate
+    >
+      <div class="dialog-form__field">
+        <label for="cons-queixa">Queixa Principal e Evolução Clínica</label>
+        <textarea
+          id="cons-queixa"
+          class="dialog-form__textarea"
+          rows="4"
+          [formField]="diagnosticoForm.queixa_evolucao"
+          [attr.aria-invalid]="
+            diagnosticoForm.queixa_evolucao().touched() &&
+            diagnosticoForm.queixa_evolucao().invalid()
+          "
+          [attr.aria-describedby]="
+            diagnosticoForm.queixa_evolucao().touched() &&
+            diagnosticoForm.queixa_evolucao().invalid()
+              ? 'cons-queixa-err'
+              : null
+          "
+          placeholder="Descreva os sintomas relatados, exame físico e evolução observada durante a consulta..."
+        ></textarea>
+        @if (
+          diagnosticoForm.queixa_evolucao().touched() && diagnosticoForm.queixa_evolucao().invalid()
+        ) {
+          <span
+            id="cons-queixa-err"
+            class="dialog-form__error"
+          >
+            {{ diagnosticoForm.queixa_evolucao().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      <div class="diagnostico-panel__diag-grid">
+        <div class="dialog-form__field">
+          <label for="cons-diagnostico">Diagnóstico Clínico *</label>
+          <textarea
+            id="cons-diagnostico"
+            class="dialog-form__textarea"
+            rows="4"
+            [formField]="diagnosticoForm.diagnostico"
+            [attr.aria-invalid]="
+              diagnosticoForm.diagnostico().touched() && diagnosticoForm.diagnostico().invalid()
+            "
+            [attr.aria-describedby]="
+              diagnosticoForm.diagnostico().touched() && diagnosticoForm.diagnostico().invalid()
+                ? 'cons-diagnostico-err'
+                : 'cons-diagnostico-hint'
+            "
+            placeholder="Conclusão diagnóstica do atendimento..."
+          ></textarea>
+          @if (diagnosticoForm.diagnostico().touched() && diagnosticoForm.diagnostico().invalid()) {
+            <span
+              id="cons-diagnostico-err"
+              class="dialog-form__error"
+            >
+              {{ diagnosticoForm.diagnostico().errors()[0]?.message }}
+            </span>
+          } @else {
+            <span
+              id="cons-diagnostico-hint"
+              class="dialog-form__hint"
+            >
+              Obrigatório para concluir a consulta. Fica arquivado no histórico do paciente.
+            </span>
+          }
+        </div>
+
+        <div class="dialog-form__field">
+          <label for="cons-cid">CID-10 (Opcional)</label>
+          <input
+            pInputText
+            id="cons-cid"
+            type="text"
+            [formField]="diagnosticoForm.cid_codigo"
+            [attr.aria-invalid]="
+              diagnosticoForm.cid_codigo().touched() && diagnosticoForm.cid_codigo().invalid()
+            "
+            [attr.aria-describedby]="
+              diagnosticoForm.cid_codigo().touched() && diagnosticoForm.cid_codigo().invalid()
+                ? 'cons-cid-err'
+                : 'cons-cid-hint'
+            "
+            placeholder="Ex: I10, J06.9"
+          />
+          @if (diagnosticoForm.cid_codigo().touched() && diagnosticoForm.cid_codigo().invalid()) {
+            <span
+              id="cons-cid-err"
+              class="dialog-form__error"
+            >
+              {{ diagnosticoForm.cid_codigo().errors()[0]?.message }}
+            </span>
+          } @else {
+            <span
+              id="cons-cid-hint"
+              class="dialog-form__hint"
+            >
+              Convertido automaticamente para maiúsculas.
+            </span>
+          }
+        </div>
+      </div>
+
+      <div class="dialog-form__field">
+        <label for="cons-conduta">Conduta e Orientações ao Paciente</label>
+        <textarea
+          id="cons-conduta"
+          class="dialog-form__textarea"
+          rows="4"
+          [formField]="diagnosticoForm.conduta_orientacoes"
+          [attr.aria-invalid]="
+            diagnosticoForm.conduta_orientacoes().touched() &&
+            diagnosticoForm.conduta_orientacoes().invalid()
+          "
+          [attr.aria-describedby]="
+            diagnosticoForm.conduta_orientacoes().touched() &&
+            diagnosticoForm.conduta_orientacoes().invalid()
+              ? 'cons-conduta-err'
+              : null
+          "
+          placeholder="Exames solicitados, recomendações de repouso, sinais de alerta ou prazo de retorno..."
+        ></textarea>
+        @if (
+          diagnosticoForm.conduta_orientacoes().touched() &&
+          diagnosticoForm.conduta_orientacoes().invalid()
+        ) {
+          <span
+            id="cons-conduta-err"
+            class="dialog-form__error"
+          >
+            {{ diagnosticoForm.conduta_orientacoes().errors()[0]?.message }}
+          </span>
+        }
+      </div>
+
+      <div class="dialog-form__actions">
+        <p-button
+          type="button"
+          label="Salvar Rascunho"
+          icon="pi pi-save"
+          severity="secondary"
+          [outlined]="true"
+          [loading]="consultasService.isSubmitting()"
+          (onClick)="onSaveDraft()"
+        />
+        <p-button
+          type="submit"
+          label="Finalizar Consulta"
+          icon="pi pi-check-circle"
+          [loading]="consultasService.isSubmitting()"
+          [disabled]="consultasService.isSubmitting()"
+        />
+      </div>
+    </form>
+  }
+</section>
+
+<p-dialog
+  [visible]="confirmFinishVisible()"
+  (visibleChange)="confirmFinishVisible.set($event)"
+  header="Confirmar Finalização da Consulta"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '30rem', maxWidth: '94vw' }"
+>
+  <div class="confirm-dialog">
+    <p>
+      Deseja encerrar o atendimento de
+      <strong>{{ pacienteNome() }}</strong>
+      ? O agendamento será marcado como
+      <strong>Concluído</strong>
+      e o registro de diagnóstico ficará em modo somente leitura.
+    </p>
+    <div class="confirm-dialog__actions">
+      <p-button
+        type="button"
+        label="Revisar"
+        severity="secondary"
+        [text]="true"
+        [disabled]="consultasService.isSubmitting()"
+        (onClick)="confirmFinishVisible.set(false)"
+      />
+      <p-button
+        type="button"
+        label="Confirmar e Finalizar"
+        icon="pi pi-check"
+        [loading]="consultasService.isSubmitting()"
+        (onClick)="confirmFinalization()"
+      />
+    </div>
+  </div>
+</p-dialog>

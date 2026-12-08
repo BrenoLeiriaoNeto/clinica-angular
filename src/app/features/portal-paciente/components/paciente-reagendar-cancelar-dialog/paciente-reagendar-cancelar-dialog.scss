@@ -1,0 +1,100 @@
+@use "variables" as *;
+
+.dialog-summary {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  margin-bottom: $space-md;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+
+  strong {
+    font-size: 0.94rem;
+    color: $text-color;
+  }
+
+  span {
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+}
+
+.action-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  margin-bottom: $space-md;
+
+  &__btn {
+    padding: 0.5rem $space-sm;
+    border: none;
+    border-radius: calc(#{$radius-md} - 2px);
+    background: transparent;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &--active {
+      background: $surface-card;
+      color: $primary-color;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+  }
+}
+
+.field-caption {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: $text-color;
+}
+
+.slot-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.slot-chip {
+  padding: 0.38rem 0.72rem;
+  border-radius: 9999px;
+  border: 1px solid $surface-border;
+  background: var(--app-surface-subtle);
+  color: $text-color;
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    border-color: $primary-color;
+    color: $primary-color;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 2px;
+  }
+
+  &--selected {
+    background: $primary-color;
+    border-color: $primary-color;
+    color: #fff;
+  }
+}

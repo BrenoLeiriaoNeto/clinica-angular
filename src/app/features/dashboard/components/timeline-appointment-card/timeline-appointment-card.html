@@ -1,0 +1,171 @@
+<article
+  class="timeline-card"
+  [class.timeline-card--emergency]="agendamento().classificacao_triagem === 'EMERGENCIA'"
+  [class.timeline-card--very-urgent]="agendamento().classificacao_triagem === 'MUITO_URGENTE'"
+  [class.timeline-card--urgent]="agendamento().classificacao_triagem === 'URGENTE'"
+  [class.timeline-card--standard]="agendamento().classificacao_triagem === 'POUCO_URGENTE'"
+  [class.timeline-card--non-urgent]="agendamento().classificacao_triagem === 'NAO_URGENTE'"
+  [class.timeline-card--live]="agendamento().status === 'EM_ATENDIMENTO'"
+  [class.timeline-card--done]="agendamento().status === 'CONCLUIDO'"
+>
+  <div class="timeline-card__time">
+    <time [attr.datetime]="agendamento().data_hora_inicio">
+      <strong>{{ agendamento().data_hora_inicio | date: 'HH:mm' }}</strong>
+    </time>
+    <time [attr.datetime]="agendamento().data_hora_fim">
+      <span>{{ agendamento().data_hora_fim | date: 'HH:mm' }}</span>
+    </time>
+  </div>
+
+  <div class="timeline-card__content">
+    <div class="timeline-card__header">
+      <strong class="timeline-card__patient">{{ patientName() }}</strong>
+      <app-status-badge [status]="agendamento().status" />
+
+      @if (overdueLabel(); as overdue) {
+        <span class="overdue-pill">
+          <i
+            class="pi pi-clock"
+            aria-hidden="true"
+          ></i>
+          {{ overdue }}
+        </span>
+      }
+
+      @if (triagemMeta(); as triagem) {
+        <span
+          class="triage-pill"
+          [class.triage-pill--emergency]="triagem.nivel === 'EMERGENCIA'"
+          [class.triage-pill--very-urgent]="triagem.nivel === 'MUITO_URGENTE'"
+          [class.triage-pill--urgent]="triagem.nivel === 'URGENTE'"
+          [class.triage-pill--standard]="triagem.nivel === 'POUCO_URGENTE'"
+          [class.triage-pill--non-urgent]="triagem.nivel === 'NAO_URGENTE'"
+        >
+          {{ triagem.label }}
+        </span>
+      }
+    </div>
+
+    <div class="timeline-card__meta">
+      @if (showMedico() && agendamento().medico; as med) {
+        <span>
+          <i
+            class="pi pi-user-plus"
+            aria-hidden="true"
+          ></i>
+          {{ med.nome_completo }}
+          @if (med.especialidade) {
+            ({{ med.especialidade }})
+          }
+        </span>
+      }
+
+      @if (agendamento().paciente?.telefone; as phone) {
+        <span>
+          <i
+            class="pi pi-phone"
+            aria-hidden="true"
+          ></i>
+          {{ phone }}
+        </span>
+      }
+    </div>
+
+    @if (agendamento().notas_triagem || agendamento().observacoes) {
+      <p class="timeline-card__note">
+        {{ agendamento().notas_triagem || agendamento().observacoes }}
+      </p>
+    }
+
+    @if (agendamento().status === 'REAGENDAMENTO_SOLICITADO' && agendamento().motivo_alteracao) {
+      <p class="timeline-card__request">
+        <i
+          class="pi pi-exclamation-circle"
+          aria-hidden="true"
+        ></i>
+        Solicitação: {{ agendamento().motivo_alteracao }}
+      </p>
+    }
+  </div>
+
+  <div class="timeline-card__actions">
+    @if (mode() === 'RECEPTION') {
+      @if (agendamento().status === 'AGENDADO') {
+        <p-button
+          type="button"
+          label="Check-in"
+          icon="pi pi-check-circle"
+          severity="success"
+          [outlined]="true"
+          size="small"
+          (onClick)="checkin.emit(agendamento())"
+        />
+      } @else if (
+        agendamento().status === 'CONFIRMADO' || agendamento().status === 'EM_ATENDIMENTO'
+      ) {
+        <p-button
+          type="button"
+          label="Triagem"
+          icon="pi pi-heart"
+          severity="info"
+          [text]="true"
+          size="small"
+          (onClick)="checkin.emit(agendamento())"
+        />
+      }
+
+      @if (canModify()) {
+        <p-button
+          type="button"
+          icon="pi pi-calendar"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          [ariaLabel]="'Reagendar consulta de ' + patientName()"
+          (onClick)="reschedule.emit(agendamento())"
+        />
+        @if (overdueLabel()) {
+          <p-button
+            type="button"
+            label="Registrar Falta"
+            icon="pi pi-user-minus"
+            severity="danger"
+            [outlined]="true"
+            size="small"
+            (onClick)="cancelAppointment.emit(agendamento())"
+          />
+        } @else {
+          <p-button
+            type="button"
+            icon="pi pi-times"
+            severity="danger"
+            [text]="true"
+            size="small"
+            [ariaLabel]="'Desmarcar consulta de ' + patientName()"
+            (onClick)="cancelAppointment.emit(agendamento())"
+          />
+        }
+      }
+    } @else {
+      @if (agendamento().status === 'CONFIRMADO') {
+        <p-button
+          type="button"
+          label="Atender"
+          icon="pi pi-play"
+          size="small"
+          (onClick)="openConsultation.emit(agendamento())"
+        />
+      } @else if (agendamento().status === 'EM_ATENDIMENTO') {
+        <p-button
+          type="button"
+          label="Retomar"
+          icon="pi pi-arrow-right"
+          severity="info"
+          [outlined]="true"
+          size="small"
+          (onClick)="openConsultation.emit(agendamento())"
+        />
+      }
+    }
+  </div>
+</article>

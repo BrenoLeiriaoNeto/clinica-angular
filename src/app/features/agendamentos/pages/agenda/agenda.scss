@@ -1,0 +1,202 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.agenda-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: $space-xs;
+  border-bottom: 1px solid $surface-border;
+  padding-bottom: $space-xs;
+
+  &__btn {
+    padding: 0.6rem 1rem;
+    border: 1px solid transparent;
+    border-radius: $radius-md;
+    background: transparent;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: $space-xs;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease,
+      border-color 0.15s ease;
+
+    &:hover {
+      background: $surface-card;
+      color: $text-color;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &--active {
+      background: $surface-card;
+      color: $primary-color;
+      border-color: $surface-border;
+    }
+  }
+
+  &__count {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 0.1rem 0.45rem;
+    border-radius: 9999px;
+    background: var(--app-surface-subtle);
+    color: $text-color;
+
+    &--warn {
+      background: var(--app-status-warn);
+      color: var(--app-status-warn-contrast);
+    }
+  }
+}
+
+.agenda-grid-layout {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: $space-lg;
+  align-items: start;
+
+  @include respond-down(lg) {
+    grid-template-columns: 1fr;
+  }
+}
+
+.agenda-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+
+  &__block {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  &__label {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: $text-muted;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+  }
+
+  &__calendar {
+    display: flex;
+    justify-content: center;
+    overflow-x: auto;
+  }
+}
+
+.agenda-select {
+  width: 100%;
+  min-width: 210px;
+  padding: 0.6rem 0.75rem;
+  border-radius: $radius-md;
+  border: 1px solid $surface-border;
+  background: $surface-card;
+  color: $text-color;
+  font-size: 0.9rem;
+  font-family: inherit;
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 1px;
+    border-color: $primary-color;
+  }
+
+  option {
+    background: $surface-card;
+    color: $text-color;
+  }
+}
+
+.agenda-doctor-card {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+
+  strong {
+    color: $text-color;
+    font-size: 0.95rem;
+  }
+
+  span {
+    color: $text-muted;
+    font-size: 0.82rem;
+  }
+}
+
+.agenda-rules-note {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  font-size: 0.82rem;
+  color: $text-muted;
+
+  strong {
+    display: block;
+    color: $text-color;
+    margin-bottom: $space-xs;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+}
+
+.shift-section {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+
+  &__title {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: $text-muted;
+    display: inline-flex;
+    align-items: center;
+    gap: $space-xs;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+
+    i {
+      color: $primary-color;
+    }
+  }
+}
+
+.lunch-divider {
+  margin: $space-md 0;
+  padding: 0.45rem $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px dashed $surface-border;
+  text-align: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: $text-muted;
+}
+
+.slots-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}

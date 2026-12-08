@@ -1,0 +1,300 @@
+<section class="page-container">
+  <app-page-header
+    [title]="headerTitle()"
+    subtitle="Painel clínico do dia • fila priorizada por triagem e acesso rápido ao consultório"
+  >
+    <p-button
+      type="button"
+      label="Atualizar"
+      icon="pi pi-refresh"
+      severity="secondary"
+      [outlined]="true"
+      [loading]="agendamentosService.isLoading()"
+      (onClick)="reload()"
+    />
+    <p-button
+      type="button"
+      label="Minha Agenda"
+      icon="pi pi-calendar"
+      severity="secondary"
+      [outlined]="true"
+      routerLink="/agendamentos"
+    />
+    <p-button
+      type="button"
+      label="Solicitar Re-estoque"
+      icon="pi pi-shopping-cart"
+      routerLink="/pedidos-estoque"
+    />
+  </app-page-header>
+
+  <div
+    class="shift-banner"
+    role="status"
+    aria-live="polite"
+  >
+    <span
+      class="shift-pill"
+      [class.shift-pill--active]="shiftStatus().tone === 'active'"
+      [class.shift-pill--break]="shiftStatus().tone === 'break'"
+      [class.shift-pill--closed]="shiftStatus().tone === 'closed'"
+    >
+      <span
+        class="shift-pill__dot"
+        aria-hidden="true"
+      ></span>
+      {{ shiftStatus().label }}
+    </span>
+    <span class="shift-banner__detail">
+      {{ today() | date: 'dd/MM/yyyy' }} • {{ shiftStatus().detail }}
+    </span>
+  </div>
+
+  <div
+    class="kpi-grid"
+    aria-label="Indicadores clínicos do dia"
+  >
+    <article class="kpi-card kpi-card--info">
+      <span class="kpi-card__label">Consultas Hoje</span>
+      <strong class="kpi-card__value">{{ minhaFilaHoje().length }}</strong>
+      <span class="kpi-card__hint">Total na sua agenda de hoje</span>
+    </article>
+
+    <article
+      class="kpi-card"
+      [class.kpi-card--danger]="altaPrioridadeCount() > 0"
+      [class.kpi-card--success]="altaPrioridadeCount() === 0"
+    >
+      <span class="kpi-card__label">Aguardando na Recepção</span>
+      <strong class="kpi-card__value">{{ aguardando().length }}</strong>
+      <span class="kpi-card__hint">
+        @if (altaPrioridadeCount() > 0) {
+          {{ altaPrioridadeCount() }} com prioridade alta (Manchester)
+        } @else {
+          Prontos após check-in e triagem
+        }
+      </span>
+    </article>
+
+    <article class="kpi-card">
+      <span class="kpi-card__label">Em Atendimento</span>
+      <strong class="kpi-card__value">{{ emAtendimento() ? 1 : 0 }}</strong>
+      <span class="kpi-card__hint">Consulta ativa no consultório</span>
+    </article>
+
+    <article class="kpi-card kpi-card--success">
+      <span class="kpi-card__label">Concluídas Hoje</span>
+      <strong class="kpi-card__value">{{ concluidasHojeCount() }}</strong>
+      <span class="kpi-card__hint">Atendimentos finalizados no turno</span>
+    </article>
+  </div>
+
+  @if (agendamentosService.error(); as errorMsg) {
+    <div
+      role="alert"
+      aria-live="assertive"
+    >
+      <p-message
+        severity="error"
+        styleClass="w-full"
+      >
+        {{ errorMsg }}
+      </p-message>
+    </div>
+  }
+
+  <div class="doctor-columns">
+    <div class="doctor-main">
+      <!-- DESTAQUE: EM ATENDIMENTO OU PRÓXIMO PACIENTE -->
+      @if (pacienteEmDestaque(); as focus) {
+        <section
+          class="surface-card spotlight-card"
+          aria-labelledby="destaque-clinico-heading"
+        >
+          <div class="spotlight-card__top">
+            <div>
+              <span class="spotlight-card__eyebrow">
+                {{
+                  focus.status === 'EM_ATENDIMENTO'
+                    ? 'Consulta em andamento'
+                    : 'Próximo paciente pronto na recepção'
+                }}
+              </span>
+              <h2
+                id="destaque-clinico-heading"
+                class="spotlight-card__patient"
+              >
+                {{ focus.paciente?.nome_completo ?? 'Paciente' }}
+              </h2>
+            </div>
+
+            <div class="spotlight-card__badges">
+              <app-status-badge [status]="focus.status" />
+              @if (destaqueTriagem(); as triagem) {
+                <span
+                  class="triage-pill"
+                  [class.triage-pill--emergency]="triagem.nivel === 'EMERGENCIA'"
+                  [class.triage-pill--very-urgent]="triagem.nivel === 'MUITO_URGENTE'"
+                  [class.triage-pill--urgent]="triagem.nivel === 'URGENTE'"
+                  [class.triage-pill--standard]="triagem.nivel === 'POUCO_URGENTE'"
+                  [class.triage-pill--non-urgent]="triagem.nivel === 'NAO_URGENTE'"
+                >
+                  {{ triagem.label }}
+                </span>
+              }
+            </div>
+          </div>
+
+          <div class="spotlight-card__meta">
+            <span>
+              <i
+                class="pi pi-clock"
+                aria-hidden="true"
+              ></i>
+              {{ focus.data_hora_inicio | date: 'HH:mm' }} –
+              {{ focus.data_hora_fim | date: 'HH:mm' }}
+            </span>
+            @if (focus.notas_triagem || focus.observacoes) {
+              <span>
+                <i
+                  class="pi pi-info-circle"
+                  aria-hidden="true"
+                ></i>
+                {{ focus.notas_triagem || focus.observacoes }}
+              </span>
+            }
+          </div>
+
+          <div class="spotlight-card__actions">
+            <p-button
+              type="button"
+              [label]="focus.status === 'EM_ATENDIMENTO' ? 'Retomar Consulta' : 'Chamar e Atender'"
+              [icon]="focus.status === 'EM_ATENDIMENTO' ? 'pi pi-arrow-right' : 'pi pi-play'"
+              (onClick)="onOpenConsultation(focus)"
+            />
+          </div>
+        </section>
+      }
+
+      <!-- FILA COMPLETA DO MÉDICO HOJE -->
+      <section
+        class="surface-card"
+        aria-labelledby="minha-fila-heading"
+      >
+        <div class="section-heading">
+          <div>
+            <h2 id="minha-fila-heading">Minha Linha do Tempo de Hoje</h2>
+            <span>Pacientes ordenados por status e prioridade de triagem</span>
+          </div>
+          <span>{{ minhaFilaHoje().length }} atendimento(s)</span>
+        </div>
+
+        @if (agendamentosService.isLoading() && minhaFilaHoje().length === 0) {
+          <div
+            class="state-box"
+            role="status"
+            aria-live="polite"
+          >
+            <i
+              class="pi pi-spin pi-spinner"
+              aria-hidden="true"
+            ></i>
+            <p>Carregando seus atendimentos de hoje...</p>
+          </div>
+        } @else if (minhaFilaHoje().length === 0) {
+          <div class="state-box">
+            <i
+              class="pi pi-calendar-minus"
+              aria-hidden="true"
+            ></i>
+            <p>Nenhum paciente agendado na sua fila para hoje.</p>
+          </div>
+        } @else {
+          <div class="timeline-list">
+            @for (ag of minhaFilaHoje(); track ag.id) {
+              <app-timeline-appointment-card
+                [agendamento]="ag"
+                mode="DOCTOR"
+                [showMedico]="false"
+                (openConsultation)="onOpenConsultation($event)"
+              />
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    <aside
+      class="surface-card shortcuts-card"
+      aria-labelledby="atalhos-clinicos-heading"
+    >
+      <div class="section-heading">
+        <div>
+          <h2 id="atalhos-clinicos-heading">Acesso Rápido Clínico</h2>
+          <span>Fluxos do consultório e suporte</span>
+        </div>
+      </div>
+
+      <nav
+        class="shortcuts-list"
+        aria-label="Atalhos do corpo clínico"
+      >
+        <a
+          class="shortcut-item"
+          routerLink="/agendamentos"
+        >
+          <i
+            class="pi pi-calendar"
+            aria-hidden="true"
+          ></i>
+          <div>
+            <strong>Minha Agenda Completa</strong>
+            <span>Consultar turnos, horários livres e próximos dias</span>
+          </div>
+        </a>
+
+        <a
+          class="shortcut-item"
+          routerLink="/receituarios"
+        >
+          <i
+            class="pi pi-file-edit"
+            aria-hidden="true"
+          ></i>
+          <div>
+            <strong>Consultas e Receituários</strong>
+            <span>Anamnese, diagnósticos e reemissões pendentes</span>
+          </div>
+        </a>
+
+        <a
+          class="shortcut-item"
+          routerLink="/estoque"
+        >
+          <i
+            class="pi pi-box"
+            aria-hidden="true"
+          ></i>
+          <div>
+            <strong>Consulta de Estoque</strong>
+            <span>Verificar disponibilidade de medicamentos na clínica</span>
+          </div>
+        </a>
+
+        <a
+          class="shortcut-item"
+          routerLink="/pedidos-estoque"
+        >
+          <i
+            class="pi pi-shopping-cart"
+            aria-hidden="true"
+          ></i>
+          <div>
+            <strong>Pedidos de Re-estoque</strong>
+            <span>Solicitar reposição de insumos ao gerente de estoque</span>
+          </div>
+        </a>
+      </nav>
+    </aside>
+  </div>
+</section>

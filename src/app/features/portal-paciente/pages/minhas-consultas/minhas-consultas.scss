@@ -1,0 +1,149 @@
+@use "variables" as *;
+
+.consultas-portal {
+  display: flex;
+  flex-direction: column;
+  gap: $space-lg;
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-md;
+    flex-wrap: wrap;
+
+    h1 {
+      margin: 0 0 0.25rem;
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: $text-color;
+    }
+
+    p {
+      margin: 0;
+      font-size: 0.92rem;
+      color: $text-muted;
+    }
+  }
+}
+
+.portal-tabs {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  align-self: flex-start;
+
+  &__btn {
+    padding: 0.45rem 1rem;
+    border: none;
+    border-radius: 9999px;
+    background: transparent;
+    color: $text-muted;
+    font-family: inherit;
+    font-size: 0.86rem;
+    font-weight: 600;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &--active {
+      background: $surface-card;
+      color: $primary-color;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+    }
+  }
+}
+
+.cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: $space-md;
+}
+
+.visit-card {
+  display: flex;
+  flex-direction: column;
+  gap: $space-sm;
+
+  &__top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: $space-sm;
+    flex-wrap: wrap;
+
+    h2 {
+      margin: 0;
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: $text-color;
+    }
+  }
+
+  &__spec {
+    font-size: 0.84rem;
+    color: $text-muted;
+  }
+
+  &__time {
+    margin: 0;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: $text-color;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+
+    i {
+      color: $primary-color;
+    }
+  }
+
+  &__note {
+    margin: 0;
+    font-size: 0.85rem;
+    color: $text-muted;
+  }
+
+  &__clinical {
+    padding: $space-sm $space-md;
+    border-radius: $radius-md;
+    background: var(--app-surface-subtle);
+    border: 1px solid $surface-border;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+
+    p {
+      margin: 0;
+      font-size: 0.88rem;
+      color: $text-color;
+      white-space: pre-line;
+    }
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-xs;
+    padding-top: $space-xs;
+    border-top: 1px solid $surface-border;
+  }
+}
+
+.cid-tag {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.08rem 0.45rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: $primary-color;
+  background: color-mix(in srgb, var(--app-primary-color) 12%, transparent);
+}

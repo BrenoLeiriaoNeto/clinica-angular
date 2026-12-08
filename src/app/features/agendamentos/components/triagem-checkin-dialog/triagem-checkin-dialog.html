@@ -1,0 +1,107 @@
+<p-dialog
+  [visible]="visible()"
+  (visibleChange)="visible.set($event)"
+  [header]="dialogHeader()"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '34rem', maxWidth: '94vw' }"
+>
+  @if (agendamento(); as ag) {
+    @if (submitError()) {
+      <div
+        role="alert"
+        aria-live="assertive"
+        class="mb-md"
+      >
+        <p-message
+          severity="error"
+          styleClass="w-full"
+        >
+          {{ submitError()! }}
+        </p-message>
+      </div>
+    }
+
+    <form
+      class="dialog-form"
+      (submit)="onSubmit($event)"
+      novalidate
+    >
+      <div class="dialog-form__preview">
+        <div>
+          <strong>{{ ag.paciente?.nome_completo ?? 'Paciente' }}</strong>
+          <div class="dialog-form__hint">
+            {{ ag.data_hora_inicio | date: 'dd/MM/yyyy HH:mm' }} •
+            {{ ag.medico?.nome_completo ?? 'Médico' }}
+          </div>
+        </div>
+        <app-status-badge [status]="ag.status" />
+      </div>
+
+      <fieldset class="dialog-form__fieldset">
+        <legend class="dialog-form__group-label">
+          Classificação de Risco (Protocolo de Manchester)
+        </legend>
+
+        <div class="triage-selector">
+          @for (opt of triagemOptions; track opt.nivel) {
+            <label
+              class="triage-selector__option"
+              [class.triage-selector__option--selected]="
+                formModel().classificacao_triagem === opt.nivel
+              "
+            >
+              <input
+                type="radio"
+                class="triage-selector__input"
+                name="classificacao_triagem"
+                [value]="opt.nivel"
+                [checked]="formModel().classificacao_triagem === opt.nivel"
+                (change)="selectNivel(opt.nivel)"
+              />
+              <span
+                class="triage-selector__dot"
+                [class.triage-selector__dot--emergency]="opt.nivel === 'EMERGENCIA'"
+                [class.triage-selector__dot--very-urgent]="opt.nivel === 'MUITO_URGENTE'"
+                [class.triage-selector__dot--urgent]="opt.nivel === 'URGENTE'"
+                [class.triage-selector__dot--standard]="opt.nivel === 'POUCO_URGENTE'"
+                [class.triage-selector__dot--non-urgent]="opt.nivel === 'NAO_URGENTE'"
+                aria-hidden="true"
+              ></span>
+              <span>{{ opt.label }}</span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <div class="dialog-form__field">
+        <label for="triagem-notas">Notas Rápidas de Triagem (Opcional)</label>
+        <textarea
+          id="triagem-notas"
+          class="dialog-form__textarea"
+          rows="3"
+          [formField]="triagemForm.notas_triagem"
+          placeholder="Ex: Sinais vitais, temperatura, queixa breve ou prioridade gestante/idoso..."
+        ></textarea>
+      </div>
+
+      <div class="dialog-form__actions">
+        <p-button
+          type="button"
+          label="Cancelar"
+          severity="secondary"
+          [text]="true"
+          [disabled]="isSubmitting()"
+          (onClick)="onClose()"
+        />
+        <p-button
+          type="submit"
+          [label]="isInitialCheckin() ? 'Confirmar Chegada e Triagem' : 'Salvar Triagem'"
+          icon="pi pi-check"
+          [loading]="isSubmitting()"
+          [disabled]="triagemForm().invalid() || isSubmitting()"
+        />
+      </div>
+    </form>
+  }
+</p-dialog>

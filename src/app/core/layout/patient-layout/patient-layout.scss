@@ -1,0 +1,215 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.patient-shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: $surface-ground;
+  color: $text-color;
+}
+
+.patient-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: color-mix(in srgb, var(--app-surface-card) 92%, transparent);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid $surface-border;
+
+  &__inner {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 0.75rem $space-lg;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-md;
+
+    @include respond-down(sm) {
+      padding: 0.65rem $space-md;
+    }
+  }
+}
+
+.patient-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: $text-color;
+
+  &:focus-visible {
+    outline: 2px solid $primary-color;
+    outline-offset: 4px;
+    border-radius: $radius-md;
+  }
+
+  &__mark {
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: $radius-md;
+    background: linear-gradient(
+      135deg,
+      $primary-color,
+      color-mix(in srgb, var(--app-primary-color) 70%, #0f172a)
+    );
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-size: 0.95rem;
+  }
+
+  &__text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+
+    strong {
+      font-size: 1rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    small {
+      font-size: 0.72rem;
+      color: $text-muted;
+      font-weight: 600;
+    }
+  }
+}
+
+.patient-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: 9999px;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+
+  @include respond-down(md) {
+    display: none;
+  }
+
+  &__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    padding: 0.45rem 0.95rem;
+    border-radius: 9999px;
+    text-decoration: none;
+    color: $text-muted;
+    font-size: 0.86rem;
+    font-weight: 600;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover {
+      color: $text-color;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &--active {
+      background: $surface-card;
+      color: $primary-color;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+  }
+}
+
+.patient-actions {
+  display: flex;
+  align-items: center;
+  gap: $space-xs;
+}
+
+.patient-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+  border-radius: 9999px;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+
+  @include respond-down(sm) {
+    display: none;
+  }
+
+  &__avatar {
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--app-primary-color) 18%, var(--app-surface-card));
+    color: $primary-color;
+    font-size: 0.72rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+  }
+
+  &__name {
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: $text-color;
+  }
+}
+
+.patient-mobile-nav {
+  display: none;
+
+  @include respond-down(md) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    border-top: 1px solid $surface-border;
+    background: $surface-card;
+  }
+
+  &__link {
+    padding: 0.55rem 0.35rem;
+    text-decoration: none;
+    color: $text-muted;
+    font-size: 0.76rem;
+    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.2rem;
+    border-bottom: 2px solid transparent;
+
+    &--active {
+      color: $primary-color;
+      border-bottom-color: $primary-color;
+    }
+  }
+}
+
+.patient-main {
+  flex: 1;
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: $space-lg;
+
+  @include respond-down(sm) {
+    padding: $space-md;
+  }
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.patient-footer {
+  text-align: center;
+  padding: $space-md $space-lg;
+  font-size: 0.78rem;
+  color: $text-muted;
+  border-top: 1px solid $surface-border;
+}

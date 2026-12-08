@@ -1,0 +1,29 @@
+@use "variables" as *;
+
+.reemissao-summary {
+  padding: $space-sm $space-md;
+  border-radius: $radius-md;
+  background: var(--app-surface-subtle);
+  border: 1px solid $surface-border;
+  margin-bottom: $space-md;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  strong {
+    font-size: 0.94rem;
+    color: $text-color;
+  }
+
+  span {
+    font-size: 0.82rem;
+    color: $text-muted;
+  }
+
+  &__meds {
+    margin: 0.35rem 0 0;
+    padding-left: 1.1rem;
+    font-size: 0.83rem;
+    color: $text-color;
+  }
+}

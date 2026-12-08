@@ -1,0 +1,130 @@
+<article
+  class="slot-card"
+  [class.slot-card--available]="slot().state === 'DISPONIVEL'"
+  [class.slot-card--occupied]="slot().state === 'OCUPADO'"
+  [class.slot-card--blocked]="slot().state === 'INDISPONIVEL_ANTECEDENCIA'"
+>
+  <div class="slot-card__time">
+    <strong>{{ slot().horaInicio }}</strong>
+    <span>{{ slot().horaFim }}</span>
+  </div>
+
+  <div class="slot-card__body">
+    @if (slot().agendamento; as ag) {
+      <div class="slot-card__header">
+        <strong class="slot-card__patient">
+          {{ ag.paciente?.nome_completo ?? 'Paciente' }}
+        </strong>
+        <app-status-badge [status]="ag.status" />
+        @if (overdueLabel(); as overdue) {
+          <span class="overdue-pill">
+            <i
+              class="pi pi-clock"
+              aria-hidden="true"
+            ></i>
+            {{ overdue }}
+          </span>
+        }
+        @if (triagemMeta(); as triagem) {
+          <span
+            class="triage-pill"
+            [class.triage-pill--emergency]="triagem.nivel === 'EMERGENCIA'"
+            [class.triage-pill--very-urgent]="triagem.nivel === 'MUITO_URGENTE'"
+            [class.triage-pill--urgent]="triagem.nivel === 'URGENTE'"
+            [class.triage-pill--standard]="triagem.nivel === 'POUCO_URGENTE'"
+            [class.triage-pill--non-urgent]="triagem.nivel === 'NAO_URGENTE'"
+          >
+            {{ triagem.label }}
+          </span>
+        }
+      </div>
+      @if (ag.notas_triagem || ag.observacoes) {
+        <p class="slot-card__note">
+          {{ ag.notas_triagem || ag.observacoes }}
+        </p>
+      }
+    } @else if (slot().state === 'DISPONIVEL') {
+      <span class="slot-card__free">Horário disponível</span>
+    } @else {
+      <span class="slot-card__blocked-msg">
+        {{ slot().motivoIndisponibilidade }}
+      </span>
+    }
+    @if (!slot().agendamento && ultimoCancelado(); as hist) {
+      <p class="audit-caption">
+        <i
+          class="pi pi-history"
+          aria-hidden="true"
+        ></i>
+        {{ hist.status === 'FALTA_COBRADA' ? 'Falta cobrada' : 'Cancelamento' }}
+        ({{ hist.paciente?.nome_completo ?? 'Paciente' }})
+        @if (hist.atualizado_por?.nome_completo; as autor) {
+          — por {{ autor }} em {{ hist.atualizado_em | date: 'dd/MM HH:mm' }}
+        }
+      </p>
+    }
+  </div>
+
+  @if (canManage()) {
+    <div class="slot-card__actions">
+      @if (slot().state === 'DISPONIVEL') {
+        <p-button
+          type="button"
+          label="Agendar"
+          icon="pi pi-plus"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          (onClick)="schedule.emit(slot().horaInicio)"
+        />
+      } @else if (slot().agendamento; as ag) {
+        @if (ag.status === 'AGENDADO' || ag.status === 'CONFIRMADO') {
+          <p-button
+            type="button"
+            [icon]="ag.status === 'AGENDADO' ? 'pi pi-check' : 'pi pi-heart'"
+            [severity]="ag.status === 'AGENDADO' ? 'success' : 'info'"
+            [text]="true"
+            size="small"
+            [ariaLabel]="
+              (ag.status === 'AGENDADO' ? 'Confirmar chegada de ' : 'Atualizar triagem de ') +
+              (ag.paciente?.nome_completo ?? 'paciente')
+            "
+            (onClick)="triage.emit(ag)"
+          />
+        }
+        @if (canEdit()) {
+          <p-button
+            type="button"
+            icon="pi pi-calendar"
+            severity="secondary"
+            [text]="true"
+            size="small"
+            [ariaLabel]="'Reagendar consulta de ' + (ag.paciente?.nome_completo ?? 'paciente')"
+            (onClick)="reschedule.emit(ag)"
+          />
+          @if (overdueLabel()) {
+            <p-button
+              type="button"
+              label="Registrar Falta"
+              icon="pi pi-user-minus"
+              severity="danger"
+              [outlined]="true"
+              size="small"
+              (onClick)="cancelAppointment.emit(ag)"
+            />
+          } @else {
+            <p-button
+              type="button"
+              icon="pi pi-times"
+              severity="danger"
+              [text]="true"
+              size="small"
+              [ariaLabel]="'Desmarcar consulta de ' + (ag.paciente?.nome_completo ?? 'paciente')"
+              (onClick)="cancelAppointment.emit(ag)"
+            />
+          }
+        }
+      }
+    </div>
+  }
+</article>
