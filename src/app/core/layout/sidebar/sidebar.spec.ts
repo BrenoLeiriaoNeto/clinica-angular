@@ -29,18 +29,25 @@ describe('Sidebar', () => {
     logout: vi.fn(),
   };
 
+  const anamneseClearSpy = vi.fn();
+  const consultasClearSpy = vi.fn();
+  const receituariosClearSpy = vi.fn();
+
   beforeEach(async () => {
     currentRoleSignal.set('MEDICO');
     authServiceMock.logout.mockClear();
+    anamneseClearSpy.mockClear();
+    consultasClearSpy.mockClear();
+    receituariosClearSpy.mockClear();
 
     await TestBed.configureTestingModule({
       imports: [Sidebar],
       providers: [
         ...appConfig.providers,
         { provide: AuthService, useValue: authServiceMock },
-        { provide: AnamneseService, useValue: { clear: vi.fn() } },
-        { provide: ConsultasService, useValue: { clearCurrent: vi.fn() } },
-        { provide: ReceituariosService, useValue: { clear: vi.fn() } },
+        { provide: AnamneseService, useValue: { clear: anamneseClearSpy } },
+        { provide: ConsultasService, useValue: { clearCurrent: consultasClearSpy } },
+        { provide: ReceituariosService, useValue: { clear: receituariosClearSpy } },
       ],
     }).compileComponents();
 
@@ -77,12 +84,15 @@ describe('Sidebar', () => {
     expect(links).toEqual(['Meu Portal', 'Minhas Consultas', 'Meus Receituários']);
   });
 
-  it('logs out and redirects to /login when clicking the logout button', () => {
+  it('clears clinical caches, logs out and redirects to /login when clicking the logout button', () => {
     const logoutBtn = fixture.nativeElement.querySelector(
       '.sidebar__footer button',
     ) as HTMLButtonElement;
     logoutBtn.click();
 
+    expect(anamneseClearSpy).toHaveBeenCalledTimes(1);
+    expect(consultasClearSpy).toHaveBeenCalledTimes(1);
+    expect(receituariosClearSpy).toHaveBeenCalledTimes(1);
     expect(authServiceMock.logout).toHaveBeenCalledTimes(1);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/login');
   });
