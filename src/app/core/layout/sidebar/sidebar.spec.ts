@@ -5,6 +5,9 @@ import { appConfig } from '../../../app.config';
 import { AuthService } from '../../auth/auth.service';
 import { UserProfile, UserRole } from '../../models/auth.model';
 import { Sidebar } from './sidebar';
+import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
+import { ConsultasService } from '../../../features/consultas/services/consultas.service';
+import { ReceituariosService } from '../../../features/consultas/services/receituarios.service';
 
 describe('Sidebar', () => {
   let fixture: ComponentFixture<Sidebar>;
@@ -32,7 +35,13 @@ describe('Sidebar', () => {
 
     await TestBed.configureTestingModule({
       imports: [Sidebar],
-      providers: [...appConfig.providers, { provide: AuthService, useValue: authServiceMock }],
+      providers: [
+        ...appConfig.providers,
+        { provide: AuthService, useValue: authServiceMock },
+        { provide: AnamneseService, useValue: { clear: vi.fn() } },
+        { provide: ConsultasService, useValue: { clearCurrent: vi.fn() } },
+        { provide: ReceituariosService, useValue: { clear: vi.fn() } },
+      ],
     }).compileComponents();
 
     router = TestBed.inject(Router);
@@ -47,7 +56,13 @@ describe('Sidebar', () => {
       fixture.nativeElement.querySelectorAll('.sidebar__link') as NodeListOf<HTMLAnchorElement>,
     ).map((el) => el.textContent?.trim());
 
-    expect(links).toEqual(['Dashboard', 'Agenda Médica', 'Receituários', 'Estoque', 'Pedidos de Compra']);
+    expect(links).toEqual([
+      'Dashboard',
+      'Agenda Médica',
+      'Receituários',
+      'Estoque',
+      'Pedidos de Compra',
+    ]);
     expect(links).not.toContain('Meu Portal');
   });
 

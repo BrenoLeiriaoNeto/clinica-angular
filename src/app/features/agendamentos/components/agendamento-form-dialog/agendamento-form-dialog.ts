@@ -32,6 +32,7 @@ import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
 import { Dialog } from '@openng/optimus-ui/dialog';
 import { DatePicker } from '@openng/optimus-ui/datepicker';
+import { ClockService } from '../../../../core/time/clock.service';
 
 interface AgendamentoFormModel {
   paciente_id: string;
@@ -50,6 +51,7 @@ export class AgendamentoFormDialog {
   private readonly destroyRef = inject(DestroyRef);
   private readonly agendamentosService = inject(AgendamentosService);
   private readonly messageService = inject(MessageService);
+  private readonly clock = inject(ClockService);
 
   private readonly datePickerRef = viewChild(DatePicker);
   private lastSyncedPicker: DatePicker | undefined;
@@ -66,8 +68,8 @@ export class AgendamentoFormDialog {
 
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
-  protected readonly minDate = normalizeLocalDate(new Date());
   protected readonly disabledWeekDays = [0, 6];
+  protected readonly minDate = computed(() => normalizeLocalDate(this.clock.now()));
   protected readonly selectedDateKey = computed(() => this.formModel().data);
 
   protected readonly pacientesAtivos = computed(() => this.pacientes().filter((pac) => pac.ativo));

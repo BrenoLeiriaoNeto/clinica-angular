@@ -77,7 +77,7 @@ export class ReagendarDesmarcarDialog {
 
   protected readonly isSubmitting = this.agendamentosService.isSubmitting;
   protected readonly submitError = signal<string | null>(null);
-  protected readonly minDate = normalizeLocalDate(new Date());
+  protected readonly minDate = computed(() => normalizeLocalDate(this.clock.now()));
   protected readonly disabledWeekDays = [0, 6];
   protected readonly selectedDateKey = computed(() => this.reagendarModel().data);
 

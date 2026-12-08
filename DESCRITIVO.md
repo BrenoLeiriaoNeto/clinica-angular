@@ -1,10 +1,10 @@
 # 🧭 Visão Geral do Projeto
 
-A **Medicore-Clínica (MediCore ERP)** é um sistema de gestão de clínica médica com controle de acesso por perfil (RBAC), contemplando até o momento a autenticação e shell responsivo, o módulo completo de **Estoque de Medicamentos** (com auditoria imutável e pedidos de re-estoque), o **Cadastro de Pacientes** e a **Agenda Médica** (grade de turnos, check-in com triagem rápida pelo Protocolo de Manchester e fluxo de reagendamento/cancelamento). O projeto foi construído para demonstrar o domínio de fundamentos de engenharia de software aplicados ao Angular moderno.
+A **Medicore-Clínica (MediCore ERP)** é um sistema de gestão de clínica médica com controle de acesso por perfil (RBAC) e interface segregada por contexto de uso (**shell ERP administrativo** para a equipe interna e **Portal minimalista** para pacientes). O sistema contempla integralmente os quatro perfis da operação clínica: **Autenticação & RBAC**, **Dashboard Operacional e Clínica** (Torre de Controle da Recepção e Painel Clínico do Médico), **Estoque de Medicamentos** (com auditoria imutável e pedidos de re-estoque), **Cadastro de Pacientes**, **Agenda Médica** (grade de turnos, check-in com triagem rápida pelo Protocolo de Manchester, controle de atrasos/faltas auditado e gestão de solicitações), **Consultório & Prontuário Médico** (anamnese contínua compartilhada entre especialidades, diagnóstico estruturado, histórico clínico, receituário híbrido integrado ao estoque e análise de pedidos de reemissão) e **Portal do Paciente** (visão inicial simplificada, consulta à ficha de saúde em modo leitura, agendamento online por vitrine de especialistas com disponibilidade segura, reagendamento/cancelamento e acompanhamento de receituários com trava de validade e solicitação de reemissão). O projeto foi construído para demonstrar o domínio de fundamentos de engenharia de software aplicados ao Angular moderno.
 
 ## ⚙️ Configuração do Ambiente
 
-Todo o ambiente foi gerado automáticamente com o comando `ng new <nome-projeto>`, sem nenhuma alteração de versão dos pacotes instalados.
+Todo o ambiente foi gerado automaticamente com o comando `ng new <nome-projeto>`, sem nenhuma alteração de versão dos pacotes instalados.
 
 - **Framework:** Angular (v22.2+) com builder `@angular/build:application`
 - **TypeScript:** Versão 6.0.2
