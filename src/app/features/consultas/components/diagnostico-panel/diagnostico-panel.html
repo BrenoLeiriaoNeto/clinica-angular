@@ -61,6 +61,28 @@
         <dd>{{ consulta().conduta_orientacoes || 'Sem orientações adicionais registradas.' }}</dd>
       </div>
     </dl>
+    <div class="dialog-form__actions">
+      <p-button
+        type="button"
+        label="Visualizar Laudo"
+        icon="pi pi-eye"
+        severity="secondary"
+        [outlined]="true"
+        size="small"
+        [loading]="exportingAction() === 'OPEN'"
+        [disabled]="pdfService.isGenerating()"
+        (onClick)="onExportLaudo('OPEN')"
+      />
+      <p-button
+        type="button"
+        label="Baixar Laudo (PDF)"
+        icon="pi pi-file-pdf"
+        size="small"
+        [loading]="exportingAction() === 'DOWNLOAD'"
+        [disabled]="pdfService.isGenerating()"
+        (onClick)="onExportLaudo('DOWNLOAD')"
+      />
+    </div>
   } @else {
     <form
       class="dialog-form"

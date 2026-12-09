@@ -17,3 +17,37 @@
     color: $primary-color;
   }
 }
+
+.period-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: $space-sm;
+  padding-top: $space-sm;
+  margin-bottom: $space-md;
+  border-top: 1px solid $surface-border;
+
+  &__field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 155px;
+
+    label {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: $text-muted;
+    }
+  }
+
+  &__export {
+    margin-left: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: $space-xs;
+  }
+
+  &__error {
+    margin-bottom: $space-md;
+  }
+}

@@ -202,6 +202,28 @@
                   </p>
                 }
               </div>
+              <div class="visit-card__actions">
+                <p-button
+                  type="button"
+                  label="Visualizar Laudo"
+                  icon="pi pi-eye"
+                  severity="secondary"
+                  [outlined]="true"
+                  size="small"
+                  [loading]="exportingKey() === cons.id + ':OPEN'"
+                  [disabled]="isExporting()"
+                  (onClick)="onExportDiagnostico(item, 'OPEN')"
+                />
+                <p-button
+                  type="button"
+                  label="Baixar Laudo (PDF)"
+                  icon="pi pi-file-pdf"
+                  size="small"
+                  [loading]="exportingKey() === cons.id + ':DOWNLOAD'"
+                  [disabled]="isExporting()"
+                  (onClick)="onExportDiagnostico(item, 'DOWNLOAD')"
+                />
+              </div>
             } @else if (item.agendamento.motivo_alteracao) {
               <p class="visit-card__note">
                 <strong>Motivo:</strong>

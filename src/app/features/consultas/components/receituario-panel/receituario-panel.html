@@ -113,6 +113,31 @@
           <p>{{ rec.observacoes_gerais }}</p>
         </div>
       }
+
+      @if (canExportCurrentPdf()) {
+        <div class="dialog-form__actions">
+          <p-button
+            type="button"
+            label="Visualizar PDF"
+            icon="pi pi-eye"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            [loading]="exportingAction() === 'OPEN'"
+            [disabled]="pdfService.isGenerating()"
+            (onClick)="onExportPdf('OPEN')"
+          />
+          <p-button
+            type="button"
+            label="Baixar Receita (PDF)"
+            icon="pi pi-file-pdf"
+            size="small"
+            [loading]="exportingAction() === 'DOWNLOAD'"
+            [disabled]="pdfService.isGenerating()"
+            (onClick)="onExportPdf('DOWNLOAD')"
+          />
+        </div>
+      }
     } @else {
       <div class="state-box">
         <i

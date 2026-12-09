@@ -161,4 +161,43 @@ describe('ReemissoesMedicoPanel', () => {
     expect(resolvedSpy).toHaveBeenCalledTimes(1);
     expect(service.solicitacoesReemissao().length).toBe(0);
   });
+
+  it('permite alterar validade e informar observação opcional ao aprovar reemissão', () => {
+    service.loadSolicitacoesReemissaoMedico('med-1').subscribe();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([pendingRec]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const approveBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Aprovar e Reemitir'),
+    );
+    approveBtn!.click();
+    fixture.detectChanges();
+
+    const validadeSelect = document.querySelector<HTMLSelectElement>('#dec-validade')!;
+    validadeSelect.value = '60';
+    validadeSelect.dispatchEvent(new Event('change'));
+
+    const obsField = document.querySelector<HTMLTextAreaElement>('#dec-justificativa')!;
+    obsField.value = 'Aprovado por 60 dias até próxima consulta.';
+    obsField.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    obsField.closest('form')!.dispatchEvent(new Event('submit'));
+
+    const rpcReq = httpMock.expectOne(
+      (r) => r.url === `${restUrl}/rpc/responder_reemissao_receituario` && r.method === 'POST',
+    );
+    expect(rpcReq.request.body).toEqual({
+      p_receituario_id: 'rec-pend-1',
+      p_aprovar: true,
+      p_justificativa: 'Aprovado por 60 dias até próxima consulta.',
+      p_validade_dias: 60,
+    });
+    rpcReq.flush({ ...pendingRec, status: 'REEMITIDO' });
+    fixture.detectChanges();
+    expect(service.solicitacoesReemissao().length).toBe(0);
+  });
 });
