@@ -204,4 +204,48 @@ describe('Movimentacoes Filter & PDF Builder', () => {
       }),
     ).toThrow('Não há movimentações no período selecionado');
   });
+
+  it('ignora registros com criado_em inválido no filtro e trata campos opcionais nulos no extrato', () => {
+    const items = [
+      { id: 'ok', criado_em: new Date(2026, 11, 5, 10, 0, 0).toISOString() },
+      { id: 'broken', criado_em: 'data-invalida' },
+    ];
+    expect(
+      filterMovimentacoesByPeriod(items, new Date(2026, 11, 1), new Date(2026, 11, 9)).map(
+        (i) => i.id,
+      ),
+    ).toEqual(['ok']);
+
+    const doc = buildMovimentacoesExtratoPdf({
+      movimentacoes: [
+        {
+          id: 'mov-min',
+          criadoEm: '2026-12-05T10:00:00Z',
+          tipo: 'ENTRADA',
+          medicamentoNome: 'Paracetamol 750mg',
+          medicamentoSku: null,
+          unidadeMedida: null,
+          quantidadeAnterior: 0,
+          quantidadeMovimentada: 10,
+          quantidadePosterior: 10,
+          gerenteNome: 'Roberto Nogueira',
+          medicoNome: null,
+          observacao: null,
+        },
+      ],
+      dataInicio: null,
+      dataFim: null,
+      tipoFiltroLabel: null,
+      termoBusca: '   ',
+      emitidoPorNome: 'Roberto Nogueira',
+      emitidoPorDocumento: null,
+      geradoEm: now,
+    });
+
+    const serialized = JSON.stringify(doc.content);
+    expect(serialized).toContain('Todos os tipos');
+    expect(serialized).toContain('1 movimentação(ões) listada(s)');
+    expect(serialized).toContain('Não informado');
+    expect(serialized).toContain('Paracetamol 750mg');
+  });
 });
