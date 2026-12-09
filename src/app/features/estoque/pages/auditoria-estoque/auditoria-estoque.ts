@@ -38,7 +38,7 @@ export class AuditoriaEstoquePage implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly clock = inject(ClockService);
   private readonly messageService = inject(MessageService);
-  protected readonly pdfService = inject(PdfReportService);
+  private readonly pdfService = inject(PdfReportService);
   protected readonly auditoriaService = inject(AuditoriaEstoqueService);
 
   private readonly inicioPicker = viewChild<DatePicker>('inicioPicker');
@@ -82,22 +82,22 @@ export class AuditoriaEstoquePage implements OnInit {
   );
 
   protected readonly totalEntradas = computed(
-    () => this.auditoriaService.movimentacoes().filter((m) => m.tipo === 'ENTRADA').length,
+    () => this.periodMovimentacoes().filter((m) => m.tipo === 'ENTRADA').length,
   );
 
   protected readonly totalSaidas = computed(
-    () => this.auditoriaService.movimentacoes().filter((m) => m.tipo === 'SAIDA').length,
+    () => this.periodMovimentacoes().filter((m) => m.tipo === 'SAIDA').length,
   );
 
   protected readonly totalAjustes = computed(
-    () => this.auditoriaService.movimentacoes().filter((m) => m.tipo === 'AJUSTE').length,
+    () => this.periodMovimentacoes().filter((m) => m.tipo === 'AJUSTE').length,
   );
 
   protected readonly filteredMovimentacoes = computed(() => {
     const term = this.searchTerm().trim().toLocaleLowerCase();
     const tipo = this.tipoFilter();
 
-    return this.auditoriaService.movimentacoes().filter((mov) => {
+    return this.periodMovimentacoes().filter((mov) => {
       if (tipo !== 'TODOS' && mov.tipo !== tipo) return false;
       if (!term) return true;
 

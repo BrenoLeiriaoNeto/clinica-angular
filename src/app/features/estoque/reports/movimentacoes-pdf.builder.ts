@@ -74,7 +74,7 @@ export function summarizeMovimentacoes(
       saidasUnidades += row.quantidadeMovimentada;
     } else {
       ajustesCount += 1;
-      ajustesUnidades += row.quantidadeMovimentada;
+      ajustesUnidades += row.quantidadePosterior - row.quantidadeAnterior;
     }
   }
 
@@ -244,6 +244,7 @@ export function buildMovimentacoesExtratoPdf(
   const dateStamp = formatFilenameDate(geradoEm).replace(/-/g, '');
   const shortCode = `AUD-${dateStamp}-${String(summary.totalRegistros).padStart(3, '0')}`;
   const saldoPrefix = summary.saldoLiquido > 0 ? '+' : '';
+  const ajustesPrefix = summary.ajustesUnidades > 0 ? '+' : '';
   const saldoColor =
     summary.saldoLiquido < 0 ? REPORT_ACCENTS.dangerText : MEDICORE_PDF_COLORS.primaryDark;
 
@@ -398,7 +399,7 @@ export function buildMovimentacoesExtratoPdf(
             ),
             buildKpiCard(
               'AJUSTES DE INVENTÁRIO',
-              `${summary.ajustesUnidades}`,
+              `${ajustesPrefix}${summary.ajustesUnidades}`,
               `${summary.ajustesCount} lançamento(s)`,
               MEDICORE_PDF_COLORS.warnBg,
               MEDICORE_PDF_COLORS.warnText,

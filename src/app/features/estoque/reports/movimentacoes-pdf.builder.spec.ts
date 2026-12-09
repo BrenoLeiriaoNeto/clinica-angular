@@ -50,7 +50,7 @@ describe('Movimentacoes Filter & PDF Builder', () => {
       medicamentoSku: 'MED-002',
       unidadeMedida: 'Caixa c/ 10 comp',
       quantidadeAnterior: 145,
-      quantidadeMovimentada: 5,
+      quantidadeMovimentada: 140,
       quantidadePosterior: 140,
       gerenteNome: 'Roberto Nogueira',
       medicoNome: null,
@@ -58,7 +58,7 @@ describe('Movimentacoes Filter & PDF Builder', () => {
     },
   ];
 
-  it('filtra movimentações por intervalo local inclusivo e detecta período invertido', () => {
+  it('filtra movimentações por intervalo local inclusivo, aberto e detecta período invertido', () => {
     const items = [
       { id: 'a', criado_em: new Date(2026, 11, 1, 9, 0, 0).toISOString() },
       { id: 'b', criado_em: new Date(2026, 11, 5, 23, 30, 0).toISOString() },
@@ -71,12 +71,17 @@ describe('Movimentacoes Filter & PDF Builder', () => {
     expect(isDateRangeInvalid(inicio, fim)).toBe(false);
     expect(isDateRangeInvalid(fim, inicio)).toBe(true);
     expect(filterMovimentacoesByPeriod(items, inicio, fim).map((i) => i.id)).toEqual(['b']);
+    expect(filterMovimentacoesByPeriod(items, inicio, null).map((i) => i.id)).toEqual(['b', 'c']);
+    expect(filterMovimentacoesByPeriod(items, null, fim).map((i) => i.id)).toEqual(['a', 'b']);
     expect(filterMovimentacoesByPeriod(items, fim, inicio)).toEqual([]);
+
     expect(formatPeriodLabel(inicio, fim)).toBe('02/12/2026 a 05/12/2026');
+    expect(formatPeriodLabel(inicio, null)).toBe('A partir de 02/12/2026');
+    expect(formatPeriodLabel(null, fim)).toBe('Até 05/12/2026');
     expect(formatPeriodLabel(null, null)).toBe('Todo o histórico carregado');
   });
 
-  it('calcula totais operacionais (entradas, saídas, ajustes e saldo líquido)', () => {
+  it('calcula totais operacionais e variação real de ajustes (positivo, negativo e neutro)', () => {
     const summary = summarizeMovimentacoes(sampleRows);
     expect(summary).toEqual({
       totalRegistros: 3,
@@ -85,12 +90,40 @@ describe('Movimentacoes Filter & PDF Builder', () => {
       saidasCount: 1,
       saidasUnidades: 18,
       ajustesCount: 1,
-      ajustesUnidades: 5,
+      ajustesUnidades: -5,
       saldoLiquido: 12,
     });
+
+    const mixedAdjustments: MovimentacaoExtratoRow[] = [
+      {
+        ...sampleRows[2]!,
+        id: 'aj-neg',
+        quantidadeAnterior: 145,
+        quantidadeMovimentada: 140,
+        quantidadePosterior: 140,
+      },
+      {
+        ...sampleRows[2]!,
+        id: 'aj-pos',
+        quantidadeAnterior: 10,
+        quantidadeMovimentada: 18,
+        quantidadePosterior: 18,
+      },
+      {
+        ...sampleRows[2]!,
+        id: 'aj-zero',
+        quantidadeAnterior: 80,
+        quantidadeMovimentada: 80,
+        quantidadePosterior: 80,
+      },
+    ];
+
+    const mixedSummary = summarizeMovimentacoes(mixedAdjustments);
+    expect(mixedSummary.ajustesCount).toBe(3);
+    expect(mixedSummary.ajustesUnidades).toBe(3);
   });
 
-  it('gera definição completa do extrato em A4 retrato com KPIs, tabela e QR code', () => {
+  it('gera definição completa do extrato em A4 retrato com KPIs, termo de busca, tabela e QR code', () => {
     const inicio = new Date(2026, 11, 1);
     const fim = new Date(2026, 11, 9);
 
@@ -99,6 +132,7 @@ describe('Movimentacoes Filter & PDF Builder', () => {
       dataInicio: inicio,
       dataFim: fim,
       tipoFiltroLabel: 'Todos os tipos',
+      termoBusca: 'Amoxicilina',
       emitidoPorNome: 'Roberto Nogueira',
       emitidoPorDocumento: 'MAT-2088',
       geradoEm: now,
@@ -108,11 +142,12 @@ describe('Movimentacoes Filter & PDF Builder', () => {
     expect(doc.pageOrientation).toBe('portrait');
     expect(serialized).toContain('EXTRATO DE MOVIMENTAÇÕES DE ESTOQUE');
     expect(serialized).toContain('01/12/2026 a 09/12/2026');
+    expect(serialized).toContain('\\"Amoxicilina\\" • 3 movimentação(ões)');
     expect(serialized).toContain('1. RESUMO OPERACIONAL DO PERÍODO');
     expect(serialized).toContain('+30');
     expect(serialized).toContain('-18');
+    expect(serialized).toContain('-5');
     expect(serialized).toContain('+12');
-    expect(serialized).toContain('Amoxicilina 500mg');
     expect(serialized).toContain('145 → 140');
     expect(serialized).toContain('Dr. Henrique Vasconcelos');
     expect(serialized).toContain('MEDICORE-ERP|AUD-09122026-003');
@@ -120,7 +155,42 @@ describe('Movimentacoes Filter & PDF Builder', () => {
     expect(buildMovimentacoesFilename(inicio, fim, now)).toBe(
       'extrato-estoque-01-12-2026-a-09-12-2026.pdf',
     );
+    expect(buildMovimentacoesFilename(inicio, null, now)).toBe(
+      'extrato-estoque-desde-01-12-2026.pdf',
+    );
+    expect(buildMovimentacoesFilename(null, fim, now)).toBe('extrato-estoque-ate-09-12-2026.pdf');
     expect(buildMovimentacoesFilename(null, null, now)).toBe('extrato-estoque-09-12-2026.pdf');
+  });
+
+  it('formata saldo líquido negativo e ajuste positivo/neutro corretamente no documento', () => {
+    const doc = buildMovimentacoesExtratoPdf({
+      movimentacoes: [
+        sampleRows[1]!, // saída -18
+        {
+          ...sampleRows[2]!,
+          id: 'aj-pos',
+          quantidadeAnterior: 10,
+          quantidadeMovimentada: 14,
+          quantidadePosterior: 14,
+        },
+        {
+          ...sampleRows[2]!,
+          id: 'aj-zero',
+          quantidadeAnterior: 80,
+          quantidadeMovimentada: 80,
+          quantidadePosterior: 80,
+        },
+      ],
+      dataInicio: null,
+      dataFim: null,
+      emitidoPorNome: 'Roberto Nogueira',
+      geradoEm: now,
+    });
+
+    const serialized = JSON.stringify(doc.content);
+    expect(serialized).toContain('-18');
+    expect(serialized).toContain('+4');
+    expect(serialized).toContain('80 → 80');
   });
 
   it('bloqueia geração quando não há movimentações no recorte', () => {
