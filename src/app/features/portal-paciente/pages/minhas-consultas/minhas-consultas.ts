@@ -11,6 +11,15 @@ import { PacienteAgendarDialog } from '../../components/paciente-agendar-dialog/
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
+import { AuthService } from '../../../../core/auth/auth.service';
+import { ClockService } from '../../../../core/time/clock.service';
+import { MessageService } from '@openng/optimus-ui/api';
+import { PdfReportService } from '../../../../core/reports/pdf-report.service';
+import {
+  buildDiagnosticoFilename,
+  buildDiagnosticoPdf,
+} from '../../../consultas/reports/diagnostico-pdf.builder';
+import { PortalConsultaHistoricoItem } from '../../models/portal-paciente.model';
 
 type ConsultasTab = 'PROXIMAS' | 'HISTORICO';
 
@@ -29,6 +38,10 @@ type ConsultasTab = 'PROXIMAS' | 'HISTORICO';
 })
 export class MinhasConsultasPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly authService = inject(AuthService);
+  private readonly clock = inject(ClockService);
+  private readonly messageService = inject(MessageService);
+  protected readonly pdfService = inject(PdfReportService);
   protected readonly portalService = inject(PortalPacienteService);
 
   protected readonly activeTab = signal<ConsultasTab>('PROXIMAS');
@@ -36,6 +49,46 @@ export class MinhasConsultasPage implements OnInit {
   protected readonly actionDialogVisible = signal(false);
   protected readonly actionDialogMode = signal<PatientActionTab>('REAGENDAR');
   protected readonly selectedAgendamento = signal<Agendamento | null>(null);
+
+  protected async onExportDiagnostico(
+    item: PortalConsultaHistoricoItem,
+    action: 'OPEN' | 'DOWNLOAD',
+  ): Promise<void> {
+    if (!item.consulta) return;
+    const user = this.authService.currentUser();
+    const pacienteNome = user?.fullName ?? 'Paciente';
+
+    try {
+      const doc = buildDiagnosticoPdf({
+        consulta: item.consulta,
+        pacienteNome,
+        pacienteDocumento: user?.document ?? null,
+        medicoNome: item.agendamento.medico?.nome_completo ?? null,
+        medicoCrm: item.agendamento.medico?.documento ?? null,
+        medicoEspecialidade: item.agendamento.medico?.especialidade ?? null,
+        dataAtendimento: item.agendamento.data_hora_inicio,
+        geradoEm: this.clock.now(),
+      });
+
+      if (action === 'OPEN') {
+        await this.pdfService.openPdf(doc);
+      } else {
+        await this.pdfService.downloadPdf(
+          doc,
+          buildDiagnosticoFilename(
+            pacienteNome,
+            item.consulta.finalizada_em ?? item.agendamento.data_hora_inicio,
+          ),
+        );
+      }
+    } catch (err: unknown) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Não foi possível gerar o laudo',
+        detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
+    }
+  }
 
   ngOnInit(): void {
     this.portalService
