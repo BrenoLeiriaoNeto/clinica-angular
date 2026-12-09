@@ -1,3 +1,4 @@
+import { Anamnese } from '../models/anamnese.model';
 import { Consulta } from '../models/consulta.model';
 import { ReceituarioDetalhado } from '../models/receituario.model';
 import { buildDiagnosticoFilename, buildDiagnosticoPdf } from './diagnostico-pdf.builder';
@@ -69,7 +70,22 @@ describe('Clinical PDF Builders', () => {
     },
   };
 
-  it('gera definição completa de receituário válido (estoque + externo) e nome sanitizado', () => {
+  const sampleAnamnese: Anamnese = {
+    id: 'anam-1',
+    paciente_id: 'pac-1',
+    tipo_sanguineo: 'O+',
+    alergias: 'Dipirona sódica',
+    condicoes_cronicas: 'Hipertensão leve',
+    medicacoes_uso_continuo: 'Losartana 50mg',
+    cirurgias_previas: null,
+    historico_familiar: 'Pai hipertenso',
+    observacoes_gerais: null,
+    atualizado_por_id: 'med-1',
+    criado_em: '2026-11-01T10:00:00Z',
+    atualizado_em: '2026-12-01T10:00:00Z',
+  };
+
+  it('gera definição hospitalar completa de receituário válido com QR code e carimbo SVG', () => {
     const doc = buildReceituarioPdf({
       receituario: validReceituario,
       pacienteNome: 'Lucas Mendes',
@@ -78,13 +94,16 @@ describe('Clinical PDF Builders', () => {
     });
 
     const serialized = JSON.stringify(doc.content);
+    expect(doc.pageOrientation).toBe('portrait');
     expect(serialized).toContain('RECEITUÁRIO MÉDICO');
+    expect(serialized).toContain('Prescrição Oficial • Código RX-EEEEEEEE');
     expect(serialized).toContain('Lucas Mendes');
     expect(serialized).toContain('Amoxicilina 500mg');
     expect(serialized).toContain('Catálogo da Clínica');
     expect(serialized).toContain('Vitamina D 2000UI');
     expect(serialized).toContain('Farmácia Externa');
     expect(serialized).toContain('Manter hidratação.');
+    expect(serialized).toContain('MEDICORE-ERP|RX-EEEEEEEE');
 
     expect(buildReceituarioFilename('João André', '2026-12-05T14:00:00Z')).toBe(
       'receituario-joao-andre-05-12-2026.pdf',
@@ -130,18 +149,22 @@ describe('Clinical PDF Builders', () => {
     ).toThrow('vencido ou pendente');
   });
 
-  it('gera laudo clínico de consulta finalizada com CID-10 e bloqueia consulta em aberto', () => {
+  it('gera laudo clínico com anamnese, CID-10, QR code e escapa XML no carimbo SVG', () => {
     const doc = buildDiagnosticoPdf({
       consulta: finalizedConsulta,
       pacienteNome: 'Lucas Mendes',
+      medicoEspecialidade: 'Clínica & Cardiologia',
+      anamnese: sampleAnamnese,
       geradoEm: now,
     });
 
     const serialized = JSON.stringify(doc.content);
-    expect(serialized).toContain('RELATÓRIO DE DIAGNÓSTICO CLÍNICO');
-    expect(serialized).toContain('CID-10: J03.9');
-    expect(serialized).toContain('Faringoamigdalite bacteriana aguda');
-    expect(serialized).toContain('Antibioticoterapia por 7 dias.');
+    expect(serialized).toContain('RELATÓRIO DE DIAGNÓSTICO DO PACIENTE');
+    expect(serialized).toContain('1. ANAMNESE E HISTÓRICO CLÍNICO');
+    expect(serialized).toContain('Dipirona sódica');
+    expect(serialized).toContain('2. DESCRIÇÃO DO DIAGNÓSTICO MÉDICO');
+    expect(serialized).toContain('Faringoamigdalite bacteriana aguda (CID-10: J03.9)');
+    expect(serialized).toContain('Clínica &amp; Cardiologia');
 
     expect(buildDiagnosticoFilename('Lucas Mendes', '2026-12-05T14:25:00Z')).toBe(
       'laudo-consulta-lucas-mendes-05-12-2026.pdf',

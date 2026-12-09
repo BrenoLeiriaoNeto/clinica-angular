@@ -1,9 +1,13 @@
 import type { Content, TDocumentDefinitions } from 'pdfmake/interfaces';
 import {
-  buildClinicHeader,
+  buildDualEntityCard,
+  buildHospitalHeader,
+  buildSectionBanner,
+  buildSignatureAndVerificationBlock,
   createBasePdfDefinition,
   formatPdfDate,
   formatPdfDateTime,
+  InfoCardField,
   MEDICORE_PDF_COLORS,
   sanitizeFilenameSegment,
 } from '../../../core/reports/pdf-theme';
@@ -46,11 +50,30 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
   const shortCode = `RX-${receituario.id.slice(0, 8).toUpperCase()}`;
   const isReissued = receituario.status === 'REEMITIDO';
 
+  const pacienteFields: InfoCardField[] = [
+    { label: 'Nome do Paciente', value: input.pacienteNome },
+    { label: 'CPF / Documento', value: input.pacienteDocumento || 'Não informado' },
+    {
+      label: 'Referência Clínica',
+      value: input.diagnosticoResumo || 'Prescrição ambulatorial',
+    },
+  ];
+
+  const medicoFields: InfoCardField[] = [
+    { label: 'Profissional Prescritor', value: medicoNome },
+    { label: 'CRM', value: medicoCrm || 'Não informado' },
+    { label: 'Especialidade', value: medicoEsp },
+  ];
+
   const content: Content[] = [
-    buildClinicHeader(
-      'RECEITUÁRIO MÉDICO',
-      `Código ${shortCode} • Válido até ${formatPdfDate(receituario.validade_ate)}`,
-    ),
+    buildHospitalHeader({
+      docTitle: 'RECEITUÁRIO MÉDICO',
+      badgeText: `Prescrição Oficial • Código ${shortCode}`,
+      primaryDateLabel: 'Emitido em',
+      primaryDateValue: formatPdfDate(receituario.emitido_em),
+      secondaryDateLabel: 'Válido até',
+      secondaryDateValue: formatPdfDate(receituario.validade_ate),
+    }),
   ];
 
   if (isReissued) {
@@ -63,7 +86,7 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
               stack: [
                 {
                   text: `REEMISSÃO RETROATIVA AUTORIZADA EM ${formatPdfDateTime(receituario.liberado_retroativamente_em)}`,
-                  fontSize: 8.5,
+                  fontSize: 8.3,
                   bold: true,
                   color: MEDICORE_PDF_COLORS.successText,
                 },
@@ -71,9 +94,9 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
                   ? [
                       {
                         text: `Parecer médico: ${receituario.justificativa_medico}`,
-                        fontSize: 8.5,
+                        fontSize: 8.3,
                         color: MEDICORE_PDF_COLORS.slate,
-                        margin: [0, 3, 0, 0] as [number, number, number, number],
+                        margin: [0, 2, 0, 0] as [number, number, number, number],
                       },
                     ]
                   : []),
@@ -90,77 +113,14 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
         hLineColor: () => MEDICORE_PDF_COLORS.successBorder,
         vLineColor: () => MEDICORE_PDF_COLORS.successBorder,
       },
-      margin: [0, 0, 0, 10],
+      margin: [0, 0, 0, 8],
     });
   }
 
-  content.push({
-    table: {
-      widths: ['*', '*'],
-      body: [
-        [
-          {
-            stack: [
-              { text: 'PACIENTE', style: 'fieldLabel' },
-              { text: input.pacienteNome, style: 'fieldValue', bold: true, margin: [0, 2, 0, 0] },
-              ...(input.pacienteDocumento
-                ? [{ text: `Documento: ${input.pacienteDocumento}`, style: 'smallMuted' }]
-                : []),
-            ],
-            fillColor: MEDICORE_PDF_COLORS.subtleBg,
-            margin: [8, 6, 8, 6],
-          },
-          {
-            stack: [
-              { text: 'PROFISSIONAL PRESCRITOR', style: 'fieldLabel' },
-              { text: medicoNome, style: 'fieldValue', bold: true, margin: [0, 2, 0, 0] },
-              {
-                text: medicoCrm ? `${medicoEsp} • ${medicoCrm}` : medicoEsp,
-                style: 'smallMuted',
-              },
-            ],
-            fillColor: MEDICORE_PDF_COLORS.subtleBg,
-            margin: [8, 6, 8, 6],
-          },
-        ],
-        [
-          {
-            text: [
-              { text: 'Emitido em: ', style: 'fieldLabel' },
-              { text: formatPdfDateTime(receituario.emitido_em), style: 'fieldValue' },
-            ],
-            margin: [8, 5, 8, 5],
-          },
-          {
-            text: [
-              { text: 'Validade até: ', style: 'fieldLabel' },
-              { text: formatPdfDate(receituario.validade_ate), style: 'fieldValue', bold: true },
-            ],
-            margin: [8, 5, 8, 5],
-          },
-        ],
-      ],
-    },
-    layout: {
-      hLineWidth: () => 0.6,
-      vLineWidth: () => 0.6,
-      hLineColor: () => MEDICORE_PDF_COLORS.border,
-      vLineColor: () => MEDICORE_PDF_COLORS.border,
-    },
-  });
-
-  if (input.diagnosticoResumo) {
-    content.push({
-      text: [
-        { text: 'Referência clínica: ', bold: true, color: MEDICORE_PDF_COLORS.navy },
-        { text: input.diagnosticoResumo, color: MEDICORE_PDF_COLORS.slate },
-      ],
-      fontSize: 9,
-      margin: [0, 8, 0, 0],
-    });
-  }
-
-  content.push({ text: 'PRESCRIÇÃO MEDICAMENTOSA', style: 'sectionTitle' });
+  content.push(
+    buildDualEntityCard('DADOS DO PACIENTE', pacienteFields, 'MÉDICO PRESCRITOR', medicoFields),
+    buildSectionBanner('1. PRESCRIÇÃO MEDICAMENTOSA'),
+  );
 
   const itens = receituario.itens ?? [];
   if (itens.length === 0) {
@@ -181,14 +141,14 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
                     {
                       width: '*',
                       text: `${idx + 1}. ${item.medicamento_nome}`,
-                      fontSize: 10.5,
+                      fontSize: 10,
                       bold: true,
                       color: MEDICORE_PDF_COLORS.navy,
                     },
                     {
                       width: 'auto',
                       text: item.medicamento_id ? 'Catálogo da Clínica' : 'Farmácia Externa',
-                      fontSize: 7.5,
+                      fontSize: 7.4,
                       bold: true,
                       color: MEDICORE_PDF_COLORS.primary,
                       alignment: 'right',
@@ -197,74 +157,56 @@ export function buildReceituarioPdf(input: ReceituarioPdfInput): TDocumentDefini
                 },
                 {
                   text: `Posologia: ${item.dosagem} • ${item.frequencia} • Duração: ${item.duracao_dias} ${item.duracao_dias === 1 ? 'dia' : 'dias'}`,
-                  fontSize: 9.2,
+                  fontSize: 8.9,
                   bold: true,
                   color: MEDICORE_PDF_COLORS.slate,
-                  margin: [0, 4, 0, 0],
+                  margin: [0, 3, 0, 0],
                 },
                 ...(item.instrucoes
                   ? [
                       {
                         text: `Instruções: ${item.instrucoes}`,
                         style: 'bodyText',
-                        margin: [0, 3, 0, 0] as [number, number, number, number],
+                        margin: [0, 2.5, 0, 0] as [number, number, number, number],
                       },
                     ]
                   : []),
               ],
-              margin: [8, 7, 8, 7],
+              fillColor: MEDICORE_PDF_COLORS.subtleBg,
+              margin: [8, 6, 8, 6],
             },
           ],
         ],
       },
       layout: {
         hLineWidth: () => 0.6,
-        vLineWidth: (i: number) => (i === 0 ? 2.5 : 0.6),
+        vLineWidth: (i: number) => (i === 0 ? 3 : 0.6),
         hLineColor: () => MEDICORE_PDF_COLORS.border,
         vLineColor: (i: number) =>
           i === 0 ? MEDICORE_PDF_COLORS.primary : MEDICORE_PDF_COLORS.border,
       },
-      margin: [0, 0, 0, 7],
+      margin: [0, 0, 0, 6],
     }));
 
     content.push(...itemBlocks);
   }
 
   if (receituario.observacoes_gerais) {
-    content.push(
-      { text: 'ORIENTAÇÕES GERAIS', style: 'sectionTitle' },
-      {
-        text: receituario.observacoes_gerais,
-        style: 'bodyText',
-        margin: [0, 0, 0, 8],
-      },
-    );
+    content.push(buildSectionBanner('2. ORIENTAÇÕES GERAIS'), {
+      text: receituario.observacoes_gerais,
+      style: 'bodyText',
+      margin: [4, 0, 4, 6],
+    });
   }
 
-  content.push({
-    margin: [0, 28, 0, 0],
-    alignment: 'center',
-    stack: [
-      {
-        canvas: [
-          {
-            type: 'line',
-            x1: 140,
-            y1: 0,
-            x2: 375,
-            y2: 0,
-            lineWidth: 0.8,
-            lineColor: MEDICORE_PDF_COLORS.slate,
-          },
-        ],
-      },
-      { text: medicoNome, bold: true, fontSize: 9.5, margin: [0, 6, 0, 0] },
-      {
-        text: medicoCrm ? `${medicoEsp} • ${medicoCrm}` : medicoEsp,
-        style: 'smallMuted',
-      },
-    ],
-  });
+  content.push(
+    buildSignatureAndVerificationBlock({
+      documentCode: shortCode,
+      medicoNome,
+      medicoCrm,
+      medicoEspecialidade: medicoEsp,
+    }),
+  );
 
   return createBasePdfDefinition(
     `Receituário Médico - ${input.pacienteNome}`,

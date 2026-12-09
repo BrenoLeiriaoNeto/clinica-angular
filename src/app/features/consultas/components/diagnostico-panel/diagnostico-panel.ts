@@ -25,6 +25,7 @@ import {
   buildDiagnosticoFilename,
   buildDiagnosticoPdf,
 } from '../../reports/diagnostico-pdf.builder';
+import { Anamnese } from '../../models/anamnese.model';
 
 @Component({
   imports: [DatePipe, InputText, Button, Dialog, FormField, Message],
@@ -44,6 +45,7 @@ export class DiagnosticoPanel {
   readonly consulta = input.required<Consulta>();
   readonly pacienteNome = input('Paciente');
   readonly pacienteDocumento = input<string | null>(null);
+  readonly anamnese = input<Anamnese | null>(null);
   readonly consultaFinalized = output<Consulta>();
 
   protected readonly submitError = signal<string | null>(null);
@@ -79,6 +81,7 @@ export class DiagnosticoPanel {
         pacienteNome: this.pacienteNome(),
         pacienteDocumento: this.pacienteDocumento(),
         geradoEm: this.clock.now(),
+        anamnese: this.anamnese(),
       });
 
       if (action === 'OPEN') {

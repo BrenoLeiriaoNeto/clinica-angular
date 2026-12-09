@@ -270,6 +270,7 @@
               } @else if (currentConsulta(); as consulta) {
                 <app-diagnostico-panel
                   [consulta]="consulta"
+                  [anamnese]="anamneseService.currentAnamnese()"
                   [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
                   [pacienteDocumento]="ag.paciente?.documento ?? null"
                   (consultaFinalized)="onConsultaFinalized()"
