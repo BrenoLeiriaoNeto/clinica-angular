@@ -1,4 +1,4 @@
-import { inject, InjectionToken, Service, signal } from '@angular/core';
+import { computed, inject, InjectionToken, Service, signal } from '@angular/core';
 import { TDocumentDefinitions } from 'pdfmake/interfaces';
 
 export interface PdfMakeDocumentHandle {
@@ -113,27 +113,27 @@ export class PdfReportService {
   private readonly loader = inject(PDF_MAKE_LOADER);
 
   private runtimePromise: Promise<PdfMakeRuntime> | null = null;
-  private readonly _isGenerating = signal(false);
-  readonly isGenerating = this._isGenerating.asReadonly();
+  private readonly _activeJobs = signal(0);
+  readonly isGenerating = computed(() => this._activeJobs() > 0);
 
   async openPdf(docDefinition: TDocumentDefinitions): Promise<void> {
-    this._isGenerating.set(true);
+    this._activeJobs.update((n) => n + 1);
     try {
       const pdfMake = await this.getRuntime();
       await pdfMake.createPdf(docDefinition).open();
     } finally {
-      this._isGenerating.set(false);
+      this._activeJobs.update((n) => Math.max(0, n - 1));
     }
   }
 
   async downloadPdf(docDefinition: TDocumentDefinitions, filename: string): Promise<void> {
     const safeName = filename.endsWith('.pdf') ? filename : `${filename}.pdf`;
-    this._isGenerating.set(true);
+    this._activeJobs.update((n) => n + 1);
     try {
       const pdfMake = await this.getRuntime();
       await pdfMake.createPdf(docDefinition).download(safeName);
     } finally {
-      this._isGenerating.set(false);
+      this._activeJobs.update((n) => Math.max(0, n - 1));
     }
   }
 

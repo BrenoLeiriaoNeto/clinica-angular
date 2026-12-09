@@ -20,6 +20,9 @@ import {
   buildDiagnosticoPdf,
 } from '../../../consultas/reports/diagnostico-pdf.builder';
 import { PortalConsultaHistoricoItem } from '../../models/portal-paciente.model';
+import { AnamneseService } from '../../../consultas/services/anamnese.service';
+import { firstValueFrom } from 'rxjs';
+import { Anamnese } from '../../../consultas/models/anamnese.model';
 
 type ConsultasTab = 'PROXIMAS' | 'HISTORICO';
 
@@ -41,6 +44,7 @@ export class MinhasConsultasPage implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly clock = inject(ClockService);
   private readonly messageService = inject(MessageService);
+  private readonly anamneseService = inject(AnamneseService);
   protected readonly pdfService = inject(PdfReportService);
   protected readonly portalService = inject(PortalPacienteService);
 
@@ -49,16 +53,34 @@ export class MinhasConsultasPage implements OnInit {
   protected readonly actionDialogVisible = signal(false);
   protected readonly actionDialogMode = signal<PatientActionTab>('REAGENDAR');
   protected readonly selectedAgendamento = signal<Agendamento | null>(null);
+  protected readonly exportingKey = signal<string | null>(null);
 
   protected async onExportDiagnostico(
     item: PortalConsultaHistoricoItem,
     action: 'OPEN' | 'DOWNLOAD',
   ): Promise<void> {
     if (!item.consulta) return;
+
     const user = this.authService.currentUser();
     const pacienteNome = user?.fullName ?? 'Paciente';
+    const key = `${item.consulta.id}:${action}`;
 
+    this.exportingKey.set(key);
     try {
+      let anamnese: Anamnese | null = null;
+      if (user?.id) {
+        if (this.anamneseService.loadedPacienteId() === user.id) {
+          anamnese = this.anamneseService.currentAnamnese();
+        } else {
+          try {
+            anamnese = await firstValueFrom(this.anamneseService.loadByPacienteId(user.id));
+          } catch {
+            anamnese = null;
+          }
+        }
+      }
+
+      const now = this.clock.now();
       const doc = buildDiagnosticoPdf({
         consulta: item.consulta,
         pacienteNome,
@@ -67,7 +89,8 @@ export class MinhasConsultasPage implements OnInit {
         medicoCrm: item.agendamento.medico?.documento ?? null,
         medicoEspecialidade: item.agendamento.medico?.especialidade ?? null,
         dataAtendimento: item.agendamento.data_hora_inicio,
-        geradoEm: this.clock.now(),
+        anamnese,
+        geradoEm: now,
       });
 
       if (action === 'OPEN') {
@@ -78,6 +101,7 @@ export class MinhasConsultasPage implements OnInit {
           buildDiagnosticoFilename(
             pacienteNome,
             item.consulta.finalizada_em ?? item.agendamento.data_hora_inicio,
+            now,
           ),
         );
       }
@@ -87,6 +111,8 @@ export class MinhasConsultasPage implements OnInit {
         summary: 'Não foi possível gerar o laudo',
         detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
       });
+    } finally {
+      this.exportingKey.set(null);
     }
   }
 

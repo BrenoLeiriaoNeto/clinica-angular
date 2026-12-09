@@ -5,7 +5,7 @@ import {
   buildSectionBanner,
   buildSignatureAndVerificationBlock,
   createBasePdfDefinition,
-  formatPdfDate,
+  formatFilenameDate,
   formatPdfDateTime,
   InfoCardField,
   MEDICORE_PDF_COLORS,
@@ -26,9 +26,13 @@ export interface DiagnosticoPdfInput {
   geradoEm: Date;
 }
 
-export function buildDiagnosticoFilename(pacienteNome: string, dataRef: string): string {
+export function buildDiagnosticoFilename(
+  pacienteNome: string,
+  dataRef: string,
+  fallbackDate?: Date,
+): string {
   const slug = sanitizeFilenameSegment(pacienteNome);
-  const datePart = formatPdfDate(dataRef).replace(/\//g, '-');
+  const datePart = formatFilenameDate(dataRef, fallbackDate);
   return `laudo-consulta-${slug}-${datePart}.pdf`;
 }
 
@@ -111,6 +115,11 @@ export function buildDiagnosticoPdf(input: DiagnosticoPdfInput): TDocumentDefini
     if (anamnese.historico_familiar?.trim()) {
       anamneseBlocks.push(
         buildLabeledParagraph('Histórico Familiar', anamnese.historico_familiar.trim()),
+      );
+    }
+    if (anamnese.observacoes_gerais?.trim()) {
+      anamneseBlocks.push(
+        buildLabeledParagraph('Observações Gerais da Anamnese', anamnese.observacoes_gerais.trim()),
       );
     }
   }

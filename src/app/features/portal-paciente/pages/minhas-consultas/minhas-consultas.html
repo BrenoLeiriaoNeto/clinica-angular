@@ -210,7 +210,7 @@
                   severity="secondary"
                   [outlined]="true"
                   size="small"
-                  [loading]="pdfService.isGenerating()"
+                  [loading]="exportingKey() === cons.id + ':OPEN'"
                   [disabled]="pdfService.isGenerating()"
                   (onClick)="onExportDiagnostico(item, 'OPEN')"
                 />
@@ -219,7 +219,7 @@
                   label="Baixar Laudo (PDF)"
                   icon="pi pi-file-pdf"
                   size="small"
-                  [loading]="pdfService.isGenerating()"
+                  [loading]="exportingKey() === cons.id + ':DOWNLOAD'"
                   [disabled]="pdfService.isGenerating()"
                   (onClick)="onExportDiagnostico(item, 'DOWNLOAD')"
                 />

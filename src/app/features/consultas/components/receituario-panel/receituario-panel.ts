@@ -74,6 +74,7 @@ export class ReceituarioPanel implements OnInit {
   protected readonly submitError = signal<string | null>(null);
   protected readonly selectedCatalogMed = signal<Medicamento | null>(null);
   protected readonly confirmRemoveVisible = signal(false);
+  protected readonly exportingAction = signal<'OPEN' | 'DOWNLOAD' | null>(null);
 
   protected readonly itemModel = signal<ReceituarioItemFormModel>({ ...EMPTY_ITEM_FORM });
 
@@ -133,12 +134,22 @@ export class ReceituarioPanel implements OnInit {
     const rec = this.receituarioAtual();
     if (!rec) return;
 
+    const cons = this.consulta();
+    const diagnosticoResumo = cons.diagnostico
+      ? cons.cid_codigo
+        ? `[${cons.cid_codigo}] ${cons.diagnostico}`
+        : cons.diagnostico
+      : null;
+
+    this.exportingAction.set(action);
     try {
+      const now = this.clock.now();
       const doc = buildReceituarioPdf({
         receituario: rec,
         pacienteNome: this.pacienteNome(),
         pacienteDocumento: this.pacienteDocumento(),
-        geradoEm: this.clock.now(),
+        diagnosticoResumo,
+        geradoEm: now,
       });
 
       if (action === 'OPEN') {
@@ -146,7 +157,7 @@ export class ReceituarioPanel implements OnInit {
       } else {
         await this.pdfService.downloadPdf(
           doc,
-          buildReceituarioFilename(this.pacienteNome(), rec.emitido_em),
+          buildReceituarioFilename(this.pacienteNome(), rec.emitido_em, now),
         );
       }
     } catch (err: unknown) {
@@ -155,6 +166,8 @@ export class ReceituarioPanel implements OnInit {
         summary: 'Não foi possível gerar o PDF',
         detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
       });
+    } finally {
+      this.exportingAction.set(null);
     }
   }
 

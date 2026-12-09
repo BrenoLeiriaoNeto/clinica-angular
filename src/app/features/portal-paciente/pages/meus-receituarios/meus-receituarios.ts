@@ -48,6 +48,7 @@ export class MeusReceituariosPage implements OnInit {
   protected readonly activeFilter = signal<ReceituariosFilterTab>('TODAS');
   protected readonly renewalDialogVisible = signal(false);
   protected readonly selectedForRenewal = signal<ReceituarioDetalhado | null>(null);
+  protected readonly exportingKey = signal<string | null>(null);
 
   protected readonly items = computed<ReceituarioViewItem[]>(() => {
     const now = this.clock.now();
@@ -93,8 +94,11 @@ export class MeusReceituariosPage implements OnInit {
   ): Promise<void> {
     const user = this.authService.currentUser();
     const pacienteNome = user?.fullName ?? 'Paciente';
+    const key = `${rec.id}:${action}`;
 
+    this.exportingKey.set(key);
     try {
+      const now = this.clock.now();
       const doc = buildReceituarioPdf({
         receituario: rec,
         pacienteNome,
@@ -104,14 +108,14 @@ export class MeusReceituariosPage implements OnInit {
             ? `[${rec.consulta.cid_codigo}] ${rec.consulta.diagnostico}`
             : rec.consulta.diagnostico
           : null,
-        geradoEm: this.clock.now(),
+        geradoEm: now,
       });
 
       if (action === 'OPEN') await this.pdfService.openPdf(doc);
       else
         await this.pdfService.downloadPdf(
           doc,
-          buildReceituarioFilename(pacienteNome, rec.emitido_em),
+          buildReceituarioFilename(pacienteNome, rec.emitido_em, now),
         );
     } catch (err: unknown) {
       this.messageService.add({
@@ -119,6 +123,8 @@ export class MeusReceituariosPage implements OnInit {
         summary: 'Não foi possível gerar o PDF.',
         detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
       });
+    } finally {
+      this.exportingKey.set(null);
     }
   }
 

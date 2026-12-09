@@ -261,7 +261,7 @@
                 severity="secondary"
                 [outlined]="true"
                 size="small"
-                [loading]="pdfService.isGenerating()"
+                [loading]="exportingKey() === rec.id + ':OPEN'"
                 [disabled]="pdfService.isGenerating()"
                 (onClick)="onExportReceituario(rec, 'OPEN')"
               />
@@ -270,7 +270,7 @@
                 label="Baixar Receita (PDF)"
                 icon="pi pi-file-pdf"
                 size="small"
-                [loading]="pdfService.isGenerating()"
+                [loading]="exportingKey() === rec.id + ':DOWNLOAD'"
                 [disabled]="pdfService.isGenerating()"
                 (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
               />

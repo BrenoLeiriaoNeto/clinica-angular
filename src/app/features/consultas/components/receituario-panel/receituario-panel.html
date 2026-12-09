@@ -123,7 +123,7 @@
             severity="secondary"
             [outlined]="true"
             size="small"
-            [loading]="pdfService.isGenerating()"
+            [loading]="exportingAction() === 'OPEN'"
             [disabled]="pdfService.isGenerating()"
             (onClick)="onExportPdf('OPEN')"
           />
@@ -132,7 +132,7 @@
             label="Baixar Receita (PDF)"
             icon="pi pi-file-pdf"
             size="small"
-            [loading]="pdfService.isGenerating()"
+            [loading]="exportingAction() === 'DOWNLOAD'"
             [disabled]="pdfService.isGenerating()"
             (onClick)="onExportPdf('DOWNLOAD')"
           />

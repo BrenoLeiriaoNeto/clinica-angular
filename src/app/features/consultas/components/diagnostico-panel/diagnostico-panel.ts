@@ -50,6 +50,7 @@ export class DiagnosticoPanel {
 
   protected readonly submitError = signal<string | null>(null);
   protected readonly confirmFinishVisible = signal(false);
+  protected readonly exportingAction = signal<'OPEN' | 'DOWNLOAD' | null>(null);
 
   protected readonly isFinalized = computed(() => this.consulta().finalizada_em !== null);
 
@@ -75,12 +76,14 @@ export class DiagnosticoPanel {
     const cons = this.consulta();
     if (!cons.finalizada_em) return;
 
+    this.exportingAction.set(action);
     try {
+      const now = this.clock.now();
       const doc = buildDiagnosticoPdf({
         consulta: cons,
         pacienteNome: this.pacienteNome(),
         pacienteDocumento: this.pacienteDocumento(),
-        geradoEm: this.clock.now(),
+        geradoEm: now,
         anamnese: this.anamnese(),
       });
 
@@ -89,7 +92,7 @@ export class DiagnosticoPanel {
       } else {
         await this.pdfService.downloadPdf(
           doc,
-          buildDiagnosticoFilename(this.pacienteNome(), cons.finalizada_em),
+          buildDiagnosticoFilename(this.pacienteNome(), cons.finalizada_em, now),
         );
       }
     } catch (err: unknown) {
@@ -98,6 +101,8 @@ export class DiagnosticoPanel {
         summary: 'Não foi possível gerar o laudo',
         detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
       });
+    } finally {
+      this.exportingAction.set(null);
     }
   }
 

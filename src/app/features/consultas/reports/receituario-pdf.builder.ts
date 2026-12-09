@@ -5,6 +5,7 @@ import {
   buildSectionBanner,
   buildSignatureAndVerificationBlock,
   createBasePdfDefinition,
+  formatFilenameDate,
   formatPdfDate,
   formatPdfDateTime,
   InfoCardField,
@@ -28,9 +29,13 @@ export interface ReceituarioPdfInput {
   geradoEm: Date;
 }
 
-export function buildReceituarioFilename(pacienteNome: string, emitidoEm: string): string {
+export function buildReceituarioFilename(
+  pacienteNome: string,
+  emitidoEm: string,
+  fallbackDate?: Date,
+): string {
   const slug = sanitizeFilenameSegment(pacienteNome);
-  const datePart = formatPdfDate(emitidoEm).replace(/\//g, '-');
+  const datePart = formatFilenameDate(emitidoEm, fallbackDate);
   return `receituario-${slug}-${datePart}.pdf`;
 }
 

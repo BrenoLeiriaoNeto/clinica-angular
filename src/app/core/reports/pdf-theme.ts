@@ -136,6 +136,21 @@ export function formatPdfDateTime(isoOrDate: string | Date | null | undefined): 
   return `${datePart} ${timePart}`;
 }
 
+export function formatFilenameDate(
+  isoOrDate: string | Date | null | undefined,
+  fallbackDate?: Date,
+): string {
+  const formatted = formatPdfDate(isoOrDate);
+  if (formatted !== '—') return formatted.replace(/\//g, '-');
+
+  if (fallbackDate) {
+    const fallbackFormatted = formatPdfDate(fallbackDate);
+    if (fallbackFormatted !== '—') return fallbackFormatted.replace(/\//g, '-');
+  }
+
+  return 'sem-data';
+}
+
 export function sanitizeFilenameSegment(raw: string): string {
   const clean = raw
     .normalize('NFD')
