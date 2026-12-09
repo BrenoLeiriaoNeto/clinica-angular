@@ -4,9 +4,15 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MessageService } from '@openng/optimus-ui/api';
+import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { UserProfile } from '../../../../core/models/auth.model';
+import {
+  PDF_MAKE_LOADER,
+  PdfMakeDocumentHandle,
+  PdfMakeRuntime,
+} from '../../../../core/reports/pdf-report.service';
 import { Agendamento } from '../../../agendamentos/models/agendamento.model';
 import { Consulta } from '../../models/consulta.model';
 import { ConsultasPage } from './consultas';
@@ -14,6 +20,10 @@ import { ConsultasPage } from './consultas';
 describe('ConsultasPage (Integração)', () => {
   let fixture: ComponentFixture<ConsultasPage>;
   let httpMock: HttpTestingController;
+  let openPdfSpy: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let createPdfSpy: ReturnType<
+    typeof vi.fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>
+  >;
 
   const flushSolicitacoesReemissao = (payload: unknown[] = []): void => {
     httpMock
@@ -68,6 +78,13 @@ describe('ConsultasPage (Integração)', () => {
 
   beforeEach(async () => {
     const userSignal = signal<UserProfile | null>(mockMedico);
+    openPdfSpy = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    createPdfSpy = vi
+      .fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>()
+      .mockReturnValue({
+        open: openPdfSpy,
+        download: vi.fn<(filename?: string) => Promise<void>>().mockResolvedValue(undefined),
+      });
 
     await TestBed.configureTestingModule({
       imports: [ConsultasPage],
@@ -81,6 +98,10 @@ describe('ConsultasPage (Integração)', () => {
           useValue: {
             currentUser: userSignal.asReadonly(),
           },
+        },
+        {
+          provide: PDF_MAKE_LOADER,
+          useValue: (): Promise<PdfMakeRuntime> => Promise.resolve({ createPdf: createPdfSpy }),
         },
       ],
     }).compileComponents();
@@ -459,6 +480,132 @@ describe('ConsultasPage (Integração)', () => {
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Não foi possível carregar as solicitações de reemissão.',
+    );
+  });
+
+  it('não vaza anamnese em cache de outro paciente para o laudo PDF quando o paciente atual falha ao carregar anamnese', async () => {
+    const agPac1: Agendamento = {
+      ...mockAgendamento,
+      id: 'ag-pac-1',
+      paciente_id: 'pac-1',
+      status: 'CONCLUIDO',
+    };
+    const agPac2: Agendamento = {
+      ...mockAgendamento,
+      id: 'ag-pac-2',
+      paciente_id: 'pac-2',
+      status: 'CONCLUIDO',
+      data_hora_inicio: '2026-12-02T15:00:00Z',
+      data_hora_fim: '2026-12-02T15:30:00Z',
+      paciente: {
+        ...mockAgendamento.paciente!,
+        id: 'pac-2',
+        nome_completo: 'Mariana Costa',
+      },
+    };
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/agendamentos` && r.method === 'GET')
+      .flush([agPac1, agPac2]);
+    flushSolicitacoesReemissao();
+    fixture.detectChanges();
+
+    // Carrega anamnese sensível do Paciente 1 (fica no cache do AnamneseService)
+    httpMock
+      .expectOne(
+        (r) =>
+          r.url === `${restUrl}/anamneses` &&
+          r.method === 'GET' &&
+          r.params.get('paciente_id') === 'eq.pac-1',
+      )
+      .flush([
+        {
+          id: 'anam-pac-1',
+          paciente_id: 'pac-1',
+          tipo_sanguineo: 'A-',
+          alergias: 'Alergia severa a penicilina',
+          condicoes_cronicas: null,
+          medicacoes_uso_continuo: null,
+          cirurgias_previas: null,
+          historico_familiar: null,
+          observacoes_gerais: null,
+          atualizado_por_id: mockMedico.id,
+          criado_em: '2026-12-01T10:00:00Z',
+          atualizado_em: '2026-12-01T10:00:00Z',
+        },
+      ]);
+    httpMock
+      .match((r) => r.url === `${restUrl}/consultas` && r.method === 'GET')
+      .forEach((req) => req.flush([]));
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const queueButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('.queue-item'));
+    expect(queueButtons.length).toBe(2);
+
+    // Troca para Paciente 2 (consulta finalizada), mas a anamnese do Paciente 2 falha (500)
+    queueButtons[1]!.click();
+    fixture.detectChanges();
+
+    httpMock
+      .expectOne(
+        (r) =>
+          r.url === `${restUrl}/anamneses` &&
+          r.method === 'GET' &&
+          r.params.get('paciente_id') === 'eq.pac-2',
+      )
+      .flush({}, { status: 500, statusText: 'Server Error' });
+
+    const consultaPac2: Consulta = {
+      id: 'cons-pac-2',
+      agendamento_id: 'ag-pac-2',
+      paciente_id: 'pac-2',
+      medico_id: mockMedico.id,
+      queixa_evolucao: null,
+      diagnostico: 'Check-up anual sem alterações',
+      cid_codigo: 'Z00.0',
+      conduta_orientacoes: 'Retorno em 12 meses.',
+      iniciada_em: '2026-12-02T15:00:00Z',
+      finalizada_em: '2026-12-02T15:25:00Z',
+      criado_em: '2026-12-02T15:00:00Z',
+      atualizado_em: '2026-12-02T15:25:00Z',
+    };
+
+    httpMock
+      .expectOne(
+        (r) =>
+          r.url === `${restUrl}/consultas` &&
+          r.method === 'GET' &&
+          r.params.get('agendamento_id') === 'eq.ag-pac-2',
+      )
+      .flush([consultaPac2]);
+    httpMock
+      .expectOne(
+        (r) =>
+          r.url === `${restUrl}/consultas` &&
+          r.method === 'GET' &&
+          r.params.get('paciente_id') === 'eq.pac-2',
+      )
+      .flush([]);
+    fixture.detectChanges();
+
+    const viewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Visualizar Laudo'),
+    );
+    expect(viewBtn).toBeTruthy();
+
+    viewBtn!.click();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(createPdfSpy).toHaveBeenCalledTimes(1);
+    const doc = createPdfSpy.mock.calls[0]?.[0] as TDocumentDefinitions;
+    const serialized = JSON.stringify(doc.content);
+    expect(serialized).toContain('Mariana Costa');
+    expect(serialized).not.toContain('Alergia severa a penicilina');
+    expect(serialized).toContain(
+      'Sem registros complementares de anamnese vinculados a este atendimento.',
     );
   });
 });

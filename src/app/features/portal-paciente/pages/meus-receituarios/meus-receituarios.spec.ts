@@ -3,9 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from '@openng/optimus-ui/api';
+import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { environment } from '../../../../../environments/environment';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { UserProfile } from '../../../../core/models/auth.model';
+import {
+  PDF_MAKE_LOADER,
+  PdfMakeDocumentHandle,
+  PdfMakeRuntime,
+} from '../../../../core/reports/pdf-report.service';
 import { ClockService } from '../../../../core/time/clock.service';
 import { ReceituarioDetalhado } from '../../../consultas/models/receituario.model';
 import { MeusReceituariosPage } from './meus-receituarios';
@@ -13,6 +19,11 @@ import { MeusReceituariosPage } from './meus-receituarios';
 describe('MeusReceituariosPage (Integração)', () => {
   let fixture: ComponentFixture<MeusReceituariosPage>;
   let httpMock: HttpTestingController;
+  let openPdfSpy: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let downloadPdfSpy: ReturnType<typeof vi.fn<(filename?: string) => Promise<void>>>;
+  let createPdfSpy: ReturnType<
+    typeof vi.fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>
+  >;
 
   const restUrl = `${environment.supabaseUrl}/rest/v1`;
 
@@ -51,6 +62,12 @@ describe('MeusReceituariosPage (Integração)', () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 7, 13, 0, 0));
 
+    openPdfSpy = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    downloadPdfSpy = vi.fn<(filename?: string) => Promise<void>>().mockResolvedValue(undefined);
+    createPdfSpy = vi
+      .fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>()
+      .mockReturnValue({ open: openPdfSpy, download: downloadPdfSpy });
+
     await TestBed.configureTestingModule({
       imports: [MeusReceituariosPage],
       providers: [
@@ -67,6 +84,10 @@ describe('MeusReceituariosPage (Integração)', () => {
               role: 'PACIENTE',
             }).asReadonly(),
           },
+        },
+        {
+          provide: PDF_MAKE_LOADER,
+          useValue: (): Promise<PdfMakeRuntime> => Promise.resolve({ createPdf: createPdfSpy }),
         },
       ],
     }).compileComponents();
@@ -206,6 +227,101 @@ describe('MeusReceituariosPage (Integração)', () => {
 
     expect(el.querySelector('[role="alert"]')?.textContent).toContain(
       'Não foi possível carregar seus receituários.',
+    );
+  });
+
+  it('exporta PDF apenas para receitas válidas, isola spinner no card clicado e exibe toast de erro', async () => {
+    const flushMicrotasks = async (): Promise<void> => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    const messageService = TestBed.inject(MessageService);
+    const toastSpy = vi.spyOn(messageService, 'add');
+
+    const valida1: ReceituarioDetalhado = {
+      ...vencida,
+      id: 'rec-val-1',
+      emitido_em: '2026-12-05T14:00:00Z',
+      validade_ate: '2027-01-10T14:00:00Z',
+      status: 'ATIVO',
+      consulta: {
+        id: 'cons-1',
+        diagnostico: 'Hipertensão arterial',
+        cid_codigo: 'I10',
+        finalizada_em: '2026-12-05T14:25:00Z',
+      },
+    };
+    const valida2: ReceituarioDetalhado = {
+      ...valida1,
+      id: 'rec-val-2',
+      emitido_em: '2026-12-06T14:00:00Z',
+      consulta: null,
+    };
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([valida1, valida2, vencida]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const cards = Array.from(el.querySelectorAll<HTMLElement>('.rx-card'));
+    expect(cards.length).toBe(3);
+
+    // Card vencido não exibe botões de PDF
+    expect(cards[2]?.querySelector('.rx-card__actions')).toBeNull();
+
+    // Deferred no OPEN do card 1 para validar isolamento de spinner
+    let resolveOpen!: () => void;
+    openPdfSpy.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveOpen = resolve;
+      }),
+    );
+
+    const card1ViewBtn = Array.from(cards[0]!.querySelectorAll<HTMLButtonElement>('button')).find(
+      (b) => b.textContent?.includes('Visualizar PDF'),
+    );
+    expect(card1ViewBtn).toBeTruthy();
+
+    card1ViewBtn!.click();
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    // Spinner só no botão clicado do card 1, mas botão do card 2 fica desabilitado
+    expect(card1ViewBtn!.classList.contains('p-button-loading')).toBe(true);
+    const card2DownloadBtn = Array.from(
+      cards[1]!.querySelectorAll<HTMLButtonElement>('button'),
+    ).find((b) => b.textContent?.includes('Baixar Receita (PDF)'));
+    expect(card2DownloadBtn?.classList.contains('p-button-loading')).toBe(false);
+    expect(card2DownloadBtn?.disabled).toBe(true);
+
+    resolveOpen();
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    expect(card1ViewBtn!.classList.contains('p-button-loading')).toBe(false);
+    const doc1 = createPdfSpy.mock.calls[0]?.[0] as TDocumentDefinitions;
+    expect(JSON.stringify(doc1.content)).toContain('[I10] Hipertensão arterial');
+
+    // Download no card 2
+    card2DownloadBtn!.click();
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    expect(downloadPdfSpy).toHaveBeenCalledWith('receituario-lucas-mendes-06-12-2026.pdf');
+
+    // Erro no download dispara toast
+    downloadPdfSpy.mockRejectedValueOnce(new Error('Erro no navegador'));
+    card2DownloadBtn!.click();
+    await flushMicrotasks();
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        summary: 'Não foi possível gerar o PDF',
+        detail: 'Erro no navegador',
+      }),
     );
   });
 });

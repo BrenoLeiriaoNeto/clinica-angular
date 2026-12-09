@@ -178,4 +178,94 @@ describe('Clinical PDF Builders', () => {
       }),
     ).toThrow('Somente consultas finalizadas');
   });
+
+  it('cobre casos extremos do receituário: diagnóstico resumido, duração singular, lista vazia e fallback de data no filename', () => {
+    const docWithDiagAndSingular = buildReceituarioPdf({
+      receituario: {
+        ...validReceituario,
+        medico: null,
+        observacoes_gerais: null,
+        itens: [
+          {
+            id: 'i-sing',
+            receituario_id: validReceituario.id,
+            medicamento_id: null,
+            medicamento_nome: 'Dipirona 1g',
+            dosagem: '1 comprimido',
+            frequencia: 'Dose única',
+            duracao_dias: 1,
+            instrucoes: null,
+          },
+        ],
+      },
+      pacienteNome: 'Lucas Mendes',
+      diagnosticoResumo: '[J03.9] Faringoamigdalite',
+      geradoEm: now,
+    });
+
+    const strWithDiag = JSON.stringify(docWithDiagAndSingular.content);
+    expect(strWithDiag).toContain('[J03.9] Faringoamigdalite');
+    expect(strWithDiag).toContain('Duração: 1 dia');
+    expect(strWithDiag).not.toContain('Duração: 1 dias');
+    expect(strWithDiag).toContain('Médico prescritor');
+
+    const docEmptyItems = buildReceituarioPdf({
+      receituario: { ...validReceituario, itens: [] },
+      pacienteNome: 'Lucas Mendes',
+      geradoEm: now,
+    });
+    const strEmpty = JSON.stringify(docEmptyItems.content);
+    expect(strEmpty).toContain('Prescrição ambulatorial');
+    expect(strEmpty).toContain('Nenhum item medicamentoso listado nesta receita.');
+
+    expect(buildReceituarioFilename('Lucas Mendes', 'data-invalida', now)).toBe(
+      'receituario-lucas-mendes-08-12-2026.pdf',
+    );
+    expect(buildReceituarioFilename('Lucas Mendes', 'data-invalida')).toBe(
+      'receituario-lucas-mendes-sem-data.pdf',
+    );
+  });
+
+  it('cobre casos extremos do laudo: observações/cirurgias da anamnese, ausência de anamnese/CID e fallback de filename', () => {
+    const docFullAnamnese = buildDiagnosticoPdf({
+      consulta: finalizedConsulta,
+      pacienteNome: 'Lucas Mendes',
+      anamnese: {
+        ...sampleAnamnese,
+        cirurgias_previas: 'Apendicectomia em 2018',
+        observacoes_gerais: 'Paciente relata boa adesão ao tratamento.',
+      },
+      geradoEm: now,
+    });
+    const strFull = JSON.stringify(docFullAnamnese.content);
+    expect(strFull).toContain('Apendicectomia em 2018');
+    expect(strFull).toContain('Paciente relata boa adesão ao tratamento.');
+
+    const docMinimal = buildDiagnosticoPdf({
+      consulta: {
+        ...finalizedConsulta,
+        queixa_evolucao: null,
+        diagnostico: null,
+        cid_codigo: null,
+        conduta_orientacoes: null,
+        medico: null,
+      },
+      pacienteNome: 'Lucas Mendes',
+      anamnese: null,
+      geradoEm: now,
+    });
+    const strMinimal = JSON.stringify(docMinimal.content);
+    expect(strMinimal).toContain(
+      'Sem registros complementares de anamnese vinculados a este atendimento.',
+    );
+    expect(strMinimal).toContain('Não informado.');
+    expect(strMinimal).toContain('Médico responsável');
+
+    expect(buildDiagnosticoFilename('Lucas Mendes', 'data-invalida', now)).toBe(
+      'laudo-consulta-lucas-mendes-08-12-2026.pdf',
+    );
+    expect(buildDiagnosticoFilename('Lucas Mendes', 'data-invalida')).toBe(
+      'laudo-consulta-lucas-mendes-sem-data.pdf',
+    );
+  });
 });
