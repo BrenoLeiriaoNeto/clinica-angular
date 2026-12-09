@@ -120,7 +120,7 @@ export class MeusReceituariosPage implements OnInit {
     } catch (err: unknown) {
       this.messageService.add({
         severity: 'error',
-        summary: 'Não foi possível gerar o PDF.',
+        summary: 'Não foi possível gerar o PDF',
         detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
       });
     } finally {

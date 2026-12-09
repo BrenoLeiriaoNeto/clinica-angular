@@ -211,7 +211,7 @@
                   [outlined]="true"
                   size="small"
                   [loading]="exportingKey() === cons.id + ':OPEN'"
-                  [disabled]="pdfService.isGenerating()"
+                  [disabled]="isExporting()"
                   (onClick)="onExportDiagnostico(item, 'OPEN')"
                 />
                 <p-button
@@ -220,7 +220,7 @@
                   icon="pi pi-file-pdf"
                   size="small"
                   [loading]="exportingKey() === cons.id + ':DOWNLOAD'"
-                  [disabled]="pdfService.isGenerating()"
+                  [disabled]="isExporting()"
                   (onClick)="onExportDiagnostico(item, 'DOWNLOAD')"
                 />
               </div>

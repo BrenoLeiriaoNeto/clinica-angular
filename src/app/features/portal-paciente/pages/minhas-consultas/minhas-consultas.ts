@@ -1,4 +1,4 @@
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { PortalPacienteService } from '../../services/portal-paciente.service';
 import {
   PatientActionTab,
@@ -55,11 +55,15 @@ export class MinhasConsultasPage implements OnInit {
   protected readonly selectedAgendamento = signal<Agendamento | null>(null);
   protected readonly exportingKey = signal<string | null>(null);
 
+  protected readonly isExporting = computed(
+    () => this.exportingKey() !== null || this.pdfService.isGenerating(),
+  );
+
   protected async onExportDiagnostico(
     item: PortalConsultaHistoricoItem,
     action: 'OPEN' | 'DOWNLOAD',
   ): Promise<void> {
-    if (!item.consulta) return;
+    if (!item.consulta || this.isExporting()) return;
 
     const user = this.authService.currentUser();
     const pacienteNome = user?.fullName ?? 'Paciente';
