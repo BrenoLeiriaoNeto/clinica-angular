@@ -4,6 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { environment } from '../../../../../environments/environment';
 import { AuditoriaEstoquePage } from './auditoria-estoque';
+import { MessageService } from '@openng/optimus-ui/api';
 
 describe('AuditoriaEstoquePage (Integração)', () => {
   let fixture: ComponentFixture<AuditoriaEstoquePage>;
@@ -12,7 +13,12 @@ describe('AuditoriaEstoquePage (Integração)', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [AuditoriaEstoquePage],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        MessageService,
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);

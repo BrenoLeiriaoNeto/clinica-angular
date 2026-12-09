@@ -20,8 +20,10 @@
   >
     <article class="kpi-card">
       <span class="kpi-card__label">Total de Registros</span>
-      <strong class="kpi-card__value">{{ auditoriaService.movimentacoes().length }}</strong>
-      <span class="kpi-card__hint">Histórico consolidado</span>
+      <strong class="kpi-card__value">{{ periodMovimentacoes().length }}</strong>
+      <span class="kpi-card__hint">
+        {{ hasPeriodFilter() ? 'No período selecionado' : 'Histórico consolidado' }}
+      </span>
     </article>
 
     <article class="kpi-card kpi-card--success">
@@ -107,6 +109,95 @@
       </span>
     </div>
 
+    <div
+      class="period-bar"
+      role="group"
+      aria-label="Filtro por período e exportação de extrato"
+    >
+      <div class="period-bar__field">
+        <label for="auditoria-data-inicio">De</label>
+        <p-datepicker
+          #inicioPicker
+          inputId="auditoria-data-inicio"
+          dateFormat="dd/mm/yy"
+          placeholder="dd/mm/aaaa"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          [maxDate]="maxDate()"
+          [pt]="periodDatePickerPt()"
+          appendTo="body"
+          (onSelect)="onDataInicioSelect($event)"
+        />
+      </div>
+
+      <div class="period-bar__field">
+        <label for="auditoria-data-fim">Até</label>
+        <p-datepicker
+          #fimPicker
+          inputId="auditoria-data-fim"
+          dateFormat="dd/mm/yy"
+          placeholder="dd/mm/aaaa"
+          [showIcon]="true"
+          [readonlyInput]="true"
+          [maxDate]="maxDate()"
+          [pt]="periodDatePickerPt()"
+          appendTo="body"
+          (onSelect)="onDataFimSelect($event)"
+        />
+      </div>
+
+      @if (hasPeriodFilter()) {
+        <p-button
+          type="button"
+          label="Limpar período"
+          icon="pi pi-filter-slash"
+          severity="secondary"
+          [text]="true"
+          size="small"
+          (onClick)="onClearPeriod()"
+        />
+      }
+
+      <div class="period-bar__export">
+        <p-button
+          type="button"
+          label="Visualizar Extrato"
+          icon="pi pi-eye"
+          severity="secondary"
+          [outlined]="true"
+          size="small"
+          [loading]="exportingAction() === 'OPEN'"
+          [disabled]="isExporting() || isInvalidRange() || filteredMovimentacoes().length === 0"
+          (onClick)="onExportExtrato('OPEN')"
+        />
+        <p-button
+          type="button"
+          label="Baixar Extrato (PDF)"
+          icon="pi pi-file-pdf"
+          size="small"
+          [loading]="exportingAction() === 'DOWNLOAD'"
+          [disabled]="isExporting() || isInvalidRange() || filteredMovimentacoes().length === 0"
+          (onClick)="onExportExtrato('DOWNLOAD')"
+        />
+      </div>
+    </div>
+
+    @if (isInvalidRange()) {
+      <div
+        id="auditoria-period-error"
+        class="period-bar__error"
+        role="alert"
+        aria-live="assertive"
+      >
+        <p-message
+          severity="warn"
+          styleClass="w-full"
+        >
+          A data inicial não pode ser posterior à data final.
+        </p-message>
+      </div>
+    }
+
     @if (auditoriaService.isLoading()) {
       <div
         class="state-box"
@@ -118,6 +209,14 @@
           aria-hidden="true"
         ></i>
         <p>Carregando trilha de auditoria...</p>
+      </div>
+    } @else if (isInvalidRange()) {
+      <div class="state-box">
+        <i
+          class="pi pi-calendar-times"
+          aria-hidden="true"
+        ></i>
+        <p>Ajuste o intervalo de datas acima para visualizar as movimentações.</p>
       </div>
     } @else if (filteredMovimentacoes().length === 0) {
       <div class="state-box">
