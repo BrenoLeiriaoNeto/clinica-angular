@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import {
   inferValidadeDias,
+  isReceituarioValidForUse,
   RECEITUARIO_VALIDADE_OPTIONS,
   ReceituarioItemDraft,
   ReceituarioItemFormModel,
@@ -28,6 +29,12 @@ import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { Dialog } from '@openng/optimus-ui/dialog';
+import { ClockService } from '../../../../core/time/clock.service';
+import { PdfReportService } from '../../../../core/reports/pdf-report.service';
+import {
+  buildReceituarioFilename,
+  buildReceituarioPdf,
+} from '../../reports/receituario-pdf.builder';
 
 const EMPTY_ITEM_FORM: ReceituarioItemFormModel = {
   medicamento_nome: '',
@@ -46,6 +53,8 @@ const EMPTY_ITEM_FORM: ReceituarioItemFormModel = {
 export class ReceituarioPanel implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageService = inject(MessageService);
+  private readonly clock = inject(ClockService);
+  protected readonly pdfService = inject(PdfReportService);
   protected readonly receituariosService = inject(ReceituariosService);
   protected readonly medicamentosService = inject(MedicamentosService);
 
@@ -55,6 +64,7 @@ export class ReceituarioPanel implements OnInit {
   readonly consulta = input.required<Consulta>();
   readonly pacienteNome = input('Paciente');
   readonly alergias = input<string | null>(null);
+  readonly pacienteDocumento = input<string | null>(null);
 
   protected readonly validadeOptions = RECEITUARIO_VALIDADE_OPTIONS;
   protected readonly validadeDias = signal<number>(30);
@@ -112,6 +122,41 @@ export class ReceituarioPanel implements OnInit {
       )
       .slice(0, 6);
   });
+
+  protected readonly canExportCurrentPdf = computed(() => {
+    const rec = this.receituarioAtual();
+
+    return rec !== null && isReceituarioValidForUse(rec, this.clock.now());
+  });
+
+  protected async onExportPdf(action: 'OPEN' | 'DOWNLOAD'): Promise<void> {
+    const rec = this.receituarioAtual();
+    if (!rec) return;
+
+    try {
+      const doc = buildReceituarioPdf({
+        receituario: rec,
+        pacienteNome: this.pacienteNome(),
+        pacienteDocumento: this.pacienteDocumento(),
+        geradoEm: this.clock.now(),
+      });
+
+      if (action === 'OPEN') {
+        await this.pdfService.openPdf(doc);
+      } else {
+        await this.pdfService.downloadPdf(
+          doc,
+          buildReceituarioFilename(this.pacienteNome(), rec.emitido_em),
+        );
+      }
+    } catch (err: unknown) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Não foi possível gerar o PDF',
+        detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
+    }
+  }
 
   constructor() {
     effect((onCleanup) => {

@@ -18,38 +18,63 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function isStringMap(value: unknown): value is Record<string, string> {
-  if (!isRecord(value)) return false;
-  const entries = Object.entries(value);
+function toCleanFontMap(value: unknown): Record<string, string> | null {
+  if (!isRecord(value)) return null;
 
-  return (
-    entries.length > 0 && entries.some(([k, v]) => k.endsWith('.ttf') && typeof v === 'string')
-  );
+  const clean: Record<string, string> = {};
+  let hasTtf = false;
+
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === 'string' && entry.length > 0) {
+      clean[key] = entry;
+      if (key.endsWith('.ttf')) {
+        hasTtf = true;
+      }
+    }
+  }
+
+  return hasTtf ? clean : null;
 }
 
 function extractVfs(mod: unknown): Record<string, string> | null {
   if (!isRecord(mod)) return null;
-  if (isStringMap(mod)) return mod;
-  if (isStringMap(mod['default'])) return mod['default'];
-  if (isRecord(mod['pdfMake']) && isStringMap(mod['pdfMake']['vfs'])) return mod['pdfMake']['vfs'];
-  if (
-    isRecord(mod['default']) &&
-    isRecord(mod['default']['pdfMake']) &&
-    isStringMap(mod['default']['pdfMake']['vfs'])
-  )
-    return mod['default']['pdfMake']['vfs'];
+
+  const defaultExport = isRecord(mod['default']) ? mod['default'] : null;
+  const defaultPdfMake =
+    defaultExport && isRecord(defaultExport['pdfMake']) ? defaultExport['pdfMake'] : null;
+  const modPdfMake = isRecord(mod['pdfMake']) ? mod['pdfMake'] : null;
+  const globalRoot = globalThis as Record<string, unknown>;
+  const globalPdfMake = isRecord(globalRoot['pdfMake']) ? globalRoot['pdfMake'] : null;
+
+  const candidates: unknown[] = [
+    defaultExport,
+    defaultExport?.['vfs'],
+    defaultPdfMake?.['vfs'],
+    mod['vfs'],
+    modPdfMake?.['vfs'],
+    mod,
+    globalPdfMake?.['vfs'],
+  ];
+
+  for (const candidate of candidates) {
+    const fontMap = toCleanFontMap(candidate);
+    if (fontMap) return fontMap;
+  }
 
   return null;
 }
 
 function extractPdfMake(mod: unknown): PdfMakeRuntime | null {
   if (!isRecord(mod)) return null;
-  if (typeof mod['createPdf'] === 'function') {
-    return mod as unknown as PdfMakeRuntime;
-  }
+
   if (isRecord(mod['default']) && typeof mod['default']['createPdf'] === 'function') {
     return mod['default'] as unknown as PdfMakeRuntime;
   }
+
+  if (typeof mod['createPdf'] === 'function') {
+    return mod as unknown as PdfMakeRuntime;
+  }
+
   return null;
 }
 
@@ -65,12 +90,14 @@ async function defaultLoadPdfMake(): Promise<PdfMakeRuntime> {
   }
 
   const vfs = extractVfs(vfsFontsMod);
-  if (vfs) {
-    if (typeof pdfMake.addVirtualFileSystem === 'function') {
-      pdfMake.addVirtualFileSystem(vfs);
-    } else {
-      pdfMake.vfs = vfs;
-    }
+  if (!vfs) {
+    throw new Error('Não foi possível carregar as fontes embutidas do gerador de PDF.');
+  }
+
+  if (typeof pdfMake.addVirtualFileSystem === 'function') {
+    pdfMake.addVirtualFileSystem(vfs);
+  } else {
+    pdfMake.vfs = vfs;
   }
 
   return pdfMake;

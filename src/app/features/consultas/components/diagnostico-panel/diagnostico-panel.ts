@@ -19,6 +19,12 @@ import { Dialog } from '@openng/optimus-ui/dialog';
 import { Message } from '@openng/optimus-ui/message';
 import { DatePipe } from '@angular/common';
 import { InputText } from '@openng/optimus-ui/inputtext';
+import { ClockService } from '../../../../core/time/clock.service';
+import { PdfReportService } from '../../../../core/reports/pdf-report.service';
+import {
+  buildDiagnosticoFilename,
+  buildDiagnosticoPdf,
+} from '../../reports/diagnostico-pdf.builder';
 
 @Component({
   imports: [DatePipe, InputText, Button, Dialog, FormField, Message],
@@ -29,12 +35,15 @@ import { InputText } from '@openng/optimus-ui/inputtext';
 export class DiagnosticoPanel {
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageService = inject(MessageService);
+  private readonly clock = inject(ClockService);
+  protected readonly pdfService = inject(PdfReportService);
   protected readonly consultasService = inject(ConsultasService);
 
   private lastSyncedSignature: string | null = null;
 
   readonly consulta = input.required<Consulta>();
   readonly pacienteNome = input('Paciente');
+  readonly pacienteDocumento = input<string | null>(null);
   readonly consultaFinalized = output<Consulta>();
 
   protected readonly submitError = signal<string | null>(null);
@@ -59,6 +68,35 @@ export class DiagnosticoPanel {
     maxLength(path.cid_codigo, 15, { message: 'Código CID-10 deve ter no máximo 15 caracteres.' });
     maxLength(path.conduta_orientacoes, 2500, { message: 'Limite de 2500 caracteres.' });
   });
+
+  protected async onExportLaudo(action: 'OPEN' | 'DOWNLOAD'): Promise<void> {
+    const cons = this.consulta();
+    if (!cons.finalizada_em) return;
+
+    try {
+      const doc = buildDiagnosticoPdf({
+        consulta: cons,
+        pacienteNome: this.pacienteNome(),
+        pacienteDocumento: this.pacienteDocumento(),
+        geradoEm: this.clock.now(),
+      });
+
+      if (action === 'OPEN') {
+        await this.pdfService.openPdf(doc);
+      } else {
+        await this.pdfService.downloadPdf(
+          doc,
+          buildDiagnosticoFilename(this.pacienteNome(), cons.finalizada_em),
+        );
+      }
+    } catch (err: unknown) {
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Não foi possível gerar o laudo',
+        detail: err instanceof Error ? err.message : 'Tente novamente em instantes.',
+      });
+    }
+  }
 
   constructor() {
     effect(() => {

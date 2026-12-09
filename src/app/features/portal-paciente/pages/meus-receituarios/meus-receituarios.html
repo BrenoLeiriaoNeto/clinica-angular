@@ -203,30 +203,6 @@
                 size="small"
                 (onClick)="openRenewalDialog(rec)"
               />
-              @if (entry.isValid) {
-                <div class="rx-card__actions">
-                  <p-button
-                    type="button"
-                    label="Visualizar PDF"
-                    icon="pi pi-eye"
-                    severity="secondary"
-                    [outlined]="true"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'OPEN')"
-                  />
-                  <p-button
-                    type="button"
-                    label="Baixar Receita (PDF)"
-                    icon="pi pi-file-pdf"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
-                  />
-                </div>
-              }
             </div>
           } @else if (entry.effectiveStatus === 'REEMISSAO_SOLICITADA') {
             <div
@@ -243,30 +219,6 @@
                   <p>Seu motivo: {{ rec.motivo_solicitacao_paciente }}</p>
                 }
               </div>
-              @if (entry.isValid) {
-                <div class="rx-card__actions">
-                  <p-button
-                    type="button"
-                    label="Visualizar PDF"
-                    icon="pi pi-eye"
-                    severity="secondary"
-                    [outlined]="true"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'OPEN')"
-                  />
-                  <p-button
-                    type="button"
-                    label="Baixar Receita (PDF)"
-                    icon="pi pi-file-pdf"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
-                  />
-                </div>
-              }
             </div>
           } @else if (entry.effectiveStatus === 'RECUSADO') {
             <div
@@ -283,30 +235,6 @@
                   <p>Parecer médico: {{ rec.justificativa_medico }}</p>
                 }
               </div>
-              @if (entry.isValid) {
-                <div class="rx-card__actions">
-                  <p-button
-                    type="button"
-                    label="Visualizar PDF"
-                    icon="pi pi-eye"
-                    severity="secondary"
-                    [outlined]="true"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'OPEN')"
-                  />
-                  <p-button
-                    type="button"
-                    label="Baixar Receita (PDF)"
-                    icon="pi pi-file-pdf"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
-                  />
-                </div>
-              }
             </div>
           } @else if (rec.justificativa_medico) {
             <div
@@ -321,30 +249,31 @@
                 <strong>Reemissão aprovada</strong>
                 <p>{{ rec.justificativa_medico }}</p>
               </div>
-              @if (entry.isValid) {
-                <div class="rx-card__actions">
-                  <p-button
-                    type="button"
-                    label="Visualizar PDF"
-                    icon="pi pi-eye"
-                    severity="secondary"
-                    [outlined]="true"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'OPEN')"
-                  />
-                  <p-button
-                    type="button"
-                    label="Baixar Receita (PDF)"
-                    icon="pi pi-file-pdf"
-                    size="small"
-                    [loading]="pdfService.isGenerating()"
-                    [disabled]="pdfService.isGenerating()"
-                    (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
-                  />
-                </div>
-              }
+            </div>
+          }
+
+          @if (entry.isValid) {
+            <div class="rx-card__actions">
+              <p-button
+                type="button"
+                label="Visualizar PDF"
+                icon="pi pi-eye"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                [loading]="pdfService.isGenerating()"
+                [disabled]="pdfService.isGenerating()"
+                (onClick)="onExportReceituario(rec, 'OPEN')"
+              />
+              <p-button
+                type="button"
+                label="Baixar Receita (PDF)"
+                icon="pi pi-file-pdf"
+                size="small"
+                [loading]="pdfService.isGenerating()"
+                [disabled]="pdfService.isGenerating()"
+                (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
+              />
             </div>
           }
         </article>

@@ -21,6 +21,30 @@
           <span class="unsaved-pill">Alterações não salvas</span>
         }
       </div>
+      @if (canExportCurrentPdf()) {
+        <div class="dialog-form__actions">
+          <p-button
+            type="button"
+            label="Visualizar PDF"
+            icon="pi pi-eye"
+            severity="secondary"
+            [outlined]="true"
+            size="small"
+            [loading]="pdfService.isGenerating()"
+            [disabled]="pdfService.isGenerating()"
+            (onClick)="onExportPdf('OPEN')"
+          />
+          <p-button
+            type="button"
+            label="Baixar Receita (PDF)"
+            icon="pi pi-file-pdf"
+            size="small"
+            [loading]="pdfService.isGenerating()"
+            [disabled]="pdfService.isGenerating()"
+            (onClick)="onExportPdf('DOWNLOAD')"
+          />
+        </div>
+      }
     } @else if (hasUnsavedChanges() && !isFinalized()) {
       <span class="unsaved-pill">Rascunho não salvo</span>
     }
