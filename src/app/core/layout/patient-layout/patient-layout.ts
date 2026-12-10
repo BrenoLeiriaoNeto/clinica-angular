@@ -6,6 +6,7 @@ import { Button } from '@openng/optimus-ui/button';
 import { Toast } from '@openng/optimus-ui/toast';
 import { PortalPacienteService } from '../../../features/portal-paciente/services/portal-paciente.service';
 import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
+import { FontScaleControls } from '../../../shared/components/font-scale-controls/font-scale-controls';
 
 interface PatientNavItem {
   label: string;
@@ -17,7 +18,7 @@ interface PatientNavItem {
   selector: 'app-patient-layout',
   templateUrl: './patient-layout.html',
   styleUrl: './patient-layout.scss',
-  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, Toast],
+  imports: [RouterOutlet, RouterLink, RouterLinkActive, Button, Toast, FontScaleControls],
 })
 export class PatientLayout {
   private readonly router = inject(Router);
