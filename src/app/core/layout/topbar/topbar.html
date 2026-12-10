@@ -68,6 +68,13 @@
 
   <div class="topbar__right">
     <div class="topbar__pill topbar__pill--actions">
+      <app-font-scale-controls />
+
+      <span
+        class="topbar__actions-sep"
+        aria-hidden="true"
+      ></span>
+
       <p-button
         [icon]="isDarkMode() ? 'pi pi-sun' : 'pi pi-moon'"
         [text]="true"

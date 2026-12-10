@@ -9,6 +9,7 @@ import { InputText } from '@openng/optimus-ui/inputtext';
 import { Password } from '@openng/optimus-ui/password';
 import { Button } from '@openng/optimus-ui/button';
 import { ThemeService } from '../../../../core/theme/theme.service';
+import { FontScaleControls } from '../../../../shared/components/font-scale-controls/font-scale-controls';
 
 interface DemoAccount {
   label: string;
@@ -18,7 +19,7 @@ interface DemoAccount {
 }
 
 @Component({
-  imports: [Message, ReactiveFormsModule, InputText, Password, Button],
+  imports: [Message, ReactiveFormsModule, InputText, Password, Button, FontScaleControls],
   selector: 'app-login',
   styleUrl: './login.scss',
   templateUrl: './login.html',

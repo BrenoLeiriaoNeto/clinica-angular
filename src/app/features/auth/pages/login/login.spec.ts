@@ -136,10 +136,41 @@ describe('Login', () => {
     const spy = vi.spyOn(themeService, 'toggleFromEvent');
 
     const toggleBtn = fixture.nativeElement.querySelector(
-      '.login-theme-toggle button',
+      '.login-theme-toggle button[aria-label^="Ativar tema"]',
     ) as HTMLButtonElement;
+    expect(toggleBtn).toBeTruthy();
     toggleBtn.click();
 
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('permite ajustar e restaurar o tamanho da fonte diretamente na tela de login', () => {
+    localStorage.removeItem('medicore_font_scale');
+    document.documentElement.style.removeProperty('--app-font-scale');
+
+    try {
+      const el = fixture.nativeElement as HTMLElement;
+      const incBtn = el.querySelector<HTMLButtonElement>(
+        '.login-theme-toggle button[aria-label="Aumentar tamanho da fonte"]',
+      );
+      const resetBtn = el.querySelector<HTMLButtonElement>(
+        '.login-theme-toggle .font-scale__btn--value',
+      );
+      expect(incBtn).toBeTruthy();
+      expect(resetBtn).toBeTruthy();
+
+      incBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.1');
+      expect(resetBtn!.textContent?.trim()).toBe('110%');
+
+      resetBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('');
+      expect(resetBtn!.textContent?.trim()).toBe('100%');
+    } finally {
+      localStorage.removeItem('medicore_font_scale');
+      document.documentElement.style.removeProperty('--app-font-scale');
+    }
   });
 });

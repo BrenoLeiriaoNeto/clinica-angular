@@ -1,15 +1,15 @@
-@use 'variables' as *;
-@use 'mixins' as *;
+@use "variables" as *;
+@use "mixins" as *;
 
 .login-page {
   position: relative;
-  min-height: 100vh;
-  padding: $space-lg;
+  min-height: 100dvh;
+  padding: 4.75rem $space-lg $space-lg;
   background-color: var(--app-surface-ground, $surface-ground);
   color: var(--app-text-color, $text-color);
 
-  @include respond-down('sm') {
-    padding: $space-md;
+  @include respond-down("sm") {
+    padding: 4.25rem $space-md $space-md;
   }
 }
 
@@ -18,6 +18,24 @@
   top: $space-md;
   right: $space-md;
   z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: $space-xs;
+  padding: 0.25rem 0.35rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--app-surface-card, $surface-card) 88%, transparent);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid var(--app-surface-border, $surface-border);
+  box-shadow:
+    0 4px 14px -2px rgba(15, 23, 42, 0.08),
+    0 2px 4px -2px rgba(15, 23, 42, 0.04);
+
+  &__sep {
+    width: 1px;
+    height: 18px;
+    background: var(--app-surface-border, $surface-border);
+  }
 }
 
 .login-card {
@@ -33,7 +51,7 @@
     0 20px 25px -5px rgba(15, 23, 42, 0.14),
     0 8px 10px -6px rgba(15, 23, 42, 0.08);
 
-  @include respond-down('md') {
+  @include respond-down("md") {
     grid-template-columns: 1fr;
     max-width: 440px;
   }
@@ -48,7 +66,7 @@
   justify-content: space-between;
   gap: $space-xl;
 
-  @include respond-down('md') {
+  @include respond-down("md") {
     display: none;
   }
 
@@ -119,7 +137,7 @@
   flex-direction: column;
   justify-content: center;
 
-  @include respond-down('sm') {
+  @include respond-down("sm") {
     padding: $space-lg;
   }
 

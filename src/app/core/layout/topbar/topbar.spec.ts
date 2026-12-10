@@ -72,8 +72,9 @@ describe('Topbar', () => {
 
   it('delegates theme switching to ThemeService with mouse coordinates when present', () => {
     const themeButton = fixture.nativeElement.querySelector(
-      '.topbar__pill--actions button',
+      '.topbar__pill--actions button[aria-label^="Ativar tema"]',
     ) as HTMLButtonElement;
+    expect(themeButton).toBeTruthy();
     themeButton.click();
 
     expect(themeServiceMock.toggleTheme).toHaveBeenCalledTimes(1);
@@ -102,5 +103,34 @@ describe('Topbar', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.querySelector('.topbar__email')).toBeNull();
+  });
+
+  it('renderiza e aciona os controles de escala de fonte dentro da pílula de ações', () => {
+    localStorage.removeItem('medicore_font_scale');
+    document.documentElement.style.removeProperty('--app-font-scale');
+
+    try {
+      const el = fixture.nativeElement as HTMLElement;
+      const incBtn = el.querySelector<HTMLButtonElement>(
+        '.topbar__pill--actions button[aria-label="Aumentar tamanho da fonte"]',
+      );
+      const resetBtn = el.querySelector<HTMLButtonElement>(
+        '.topbar__pill--actions .font-scale__btn--value',
+      );
+      expect(incBtn).toBeTruthy();
+      expect(resetBtn).toBeTruthy();
+
+      incBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('1.1');
+      expect(resetBtn!.textContent?.trim()).toBe('110%');
+
+      resetBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('');
+    } finally {
+      localStorage.removeItem('medicore_font_scale');
+      document.documentElement.style.removeProperty('--app-font-scale');
+    }
   });
 });

@@ -118,4 +118,33 @@ describe('PatientLayout', () => {
     expect(el.querySelector('.patient-user__avatar')?.textContent?.trim()).toBe('P');
     expect(el.querySelector('.patient-user__name')?.textContent?.trim()).toBe('Paciente');
   });
+
+  it('renderiza e aciona os controles de escala de fonte no cabeçalho do portal do paciente', () => {
+    localStorage.removeItem('medicore_font_scale');
+    document.documentElement.style.removeProperty('--app-font-scale');
+
+    try {
+      const el = fixture.nativeElement as HTMLElement;
+      const decBtn = el.querySelector<HTMLButtonElement>(
+        '.patient-actions button[aria-label="Diminuir tamanho da fonte"]',
+      );
+      const resetBtn = el.querySelector<HTMLButtonElement>(
+        '.patient-actions .font-scale__btn--value',
+      );
+      expect(decBtn).toBeTruthy();
+      expect(resetBtn).toBeTruthy();
+
+      decBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('0.9');
+      expect(resetBtn!.textContent?.trim()).toBe('90%');
+
+      resetBtn!.click();
+      fixture.detectChanges();
+      expect(document.documentElement.style.getPropertyValue('--app-font-scale')).toBe('');
+    } finally {
+      localStorage.removeItem('medicore_font_scale');
+      document.documentElement.style.removeProperty('--app-font-scale');
+    }
+  });
 });
