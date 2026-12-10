@@ -7,6 +7,7 @@ const DEFAULT_FONT_SCALE: FontScalePercentage = 100;
 const MIN_FONT_SCALE: FontScalePercentage = 90;
 const MAX_FONT_SCALE: FontScalePercentage = 125;
 const STORAGE_KEY = 'medicore_font_scale';
+const CSS_VAR = '--app-font-scale';
 
 function isValidFontScale(value: number): value is FontScalePercentage {
   return (FONT_SCALE_STEPS as readonly number[]).includes(value);
@@ -68,9 +69,9 @@ export class FontScaleService {
   private applyToDocument(scale: FontScalePercentage): void {
     const root = this.document.documentElement;
     if (scale === DEFAULT_FONT_SCALE) {
-      root.style.removeProperty('font-size');
+      root.style.removeProperty(CSS_VAR);
     } else {
-      root.style.fontSize = `${scale}%`;
+      root.style.setProperty(CSS_VAR, String(scale / 100));
     }
   }
 

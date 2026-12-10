@@ -1,5 +1,5 @@
 import { Component, computed, inject } from '@angular/core';
-import { FontScaleService } from '../../../core/acessibility/font-scale.service';
+import { FontScaleService } from '../../../core/accessibility/font-scale.service';
 
 @Component({
   selector: 'app-font-scale-controls',

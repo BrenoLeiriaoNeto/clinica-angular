@@ -19,7 +19,7 @@
     class="font-scale__btn font-scale__btn--value"
     [disabled]="fontScale.isDefault()"
     [attr.aria-label]="resetAriaLabel()"
-    title="Restaurar tamanho padrão (100%)"
+    [attr.title]="resetAriaLabel()"
     (click)="fontScale.reset()"
   >
     <span aria-hidden="true">{{ fontScale.label() }}</span>
