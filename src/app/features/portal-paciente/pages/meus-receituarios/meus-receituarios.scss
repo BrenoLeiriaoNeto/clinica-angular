@@ -127,6 +127,15 @@
     color: $text-color;
     white-space: pre-line;
   }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: $space-xs;
+    padding-top: $space-sm;
+    border-top: 1px solid $surface-border;
+  }
 }
 
 .rx-meds {

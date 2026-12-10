@@ -251,6 +251,31 @@
               </div>
             </div>
           }
+
+          @if (entry.isValid) {
+            <div class="rx-card__actions">
+              <p-button
+                type="button"
+                label="Visualizar PDF"
+                icon="pi pi-eye"
+                severity="secondary"
+                [outlined]="true"
+                size="small"
+                [loading]="exportingKey() === rec.id + ':OPEN'"
+                [disabled]="pdfService.isGenerating()"
+                (onClick)="onExportReceituario(rec, 'OPEN')"
+              />
+              <p-button
+                type="button"
+                label="Baixar Receita (PDF)"
+                icon="pi pi-file-pdf"
+                size="small"
+                [loading]="exportingKey() === rec.id + ':DOWNLOAD'"
+                [disabled]="pdfService.isGenerating()"
+                (onClick)="onExportReceituario(rec, 'DOWNLOAD')"
+              />
+            </div>
+          }
         </article>
       }
     </div>

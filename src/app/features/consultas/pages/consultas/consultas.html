@@ -270,7 +270,9 @@
               } @else if (currentConsulta(); as consulta) {
                 <app-diagnostico-panel
                   [consulta]="consulta"
+                  [anamnese]="currentAnamnese()"
                   [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                  [pacienteDocumento]="ag.paciente?.documento ?? null"
                   (consultaFinalized)="onConsultaFinalized()"
                 />
               } @else {
@@ -331,6 +333,7 @@
                   <app-receituario-panel
                     [consulta]="consulta"
                     [pacienteNome]="ag.paciente?.nome_completo ?? 'Paciente'"
+                    [pacienteDocumento]="ag.paciente?.documento ?? null"
                     [alergias]="bannerAlergias()"
                   />
                 } @else {

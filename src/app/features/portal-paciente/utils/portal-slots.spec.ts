@@ -37,4 +37,18 @@ describe('portal-slots', () => {
       (new Date(dayRange.fim).getTime() - new Date(dayRange.inicio).getTime()) / 3_600_000;
     expect(diffHours).toBe(24);
   });
+
+  it('retorna vazio quando já passou do horário limite no dia e valida duração exata de 30 min em buildSlotIsoRange', () => {
+    // Mesmo dia às 17:00 -> antecedência mínima 19:00 -> nenhum slot (último começa 18:30)
+    expect(buildAvailablePatientSlots('2026-12-08', [], new Date(2026, 11, 8, 17, 0))).toEqual([]);
+
+    // Data no passado -> todos os slots bloqueados
+    expect(buildAvailablePatientSlots('2026-12-07', [], new Date(2026, 11, 8, 8, 0))).toEqual([]);
+
+    const range = buildSlotIsoRange('2026-12-08', '09:30');
+    const durationMin =
+      (new Date(range.data_hora_fim).getTime() - new Date(range.data_hora_inicio).getTime()) /
+      60_000;
+    expect(durationMin).toBe(30);
+  });
 });

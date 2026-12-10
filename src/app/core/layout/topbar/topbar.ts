@@ -5,9 +5,10 @@ import { Avatar } from '@openng/optimus-ui/avatar';
 import { ThemeService } from '../../theme/theme.service';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { RouterLink } from '@angular/router';
+import { FontScaleControls } from '../../../shared/components/font-scale-controls/font-scale-controls';
 
 @Component({
-  imports: [Button, Avatar, RouterLink],
+  imports: [Button, Avatar, RouterLink, FontScaleControls],
   selector: 'app-topbar',
   styleUrl: './topbar.scss',
   templateUrl: './topbar.html',

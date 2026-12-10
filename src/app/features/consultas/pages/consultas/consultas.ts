@@ -96,6 +96,14 @@ export class ConsultasPage implements OnInit {
     () => this.receituariosService.solicitacoesReemissao().length,
   );
 
+  protected readonly currentAnamnese = computed(() => {
+    const ag = this.selectedAgendamento();
+    if (!ag || this.anamneseService.loadedPacienteId() !== ag.paciente_id) {
+      return null;
+    }
+    return this.anamneseService.currentAnamnese();
+  });
+
   protected readonly selectedAgendamentoId = linkedSignal<
     { queryId: string | undefined; list: Agendamento[] },
     string | null

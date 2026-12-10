@@ -8,7 +8,8 @@
   <img src="https://img.shields.io/badge/Node.js-26.13.1-339933?style=for-the-badge&logo=nodedotjs&logoColor=white" alt="Node.js 26.13.1" />
   <img src="https://img.shields.io/badge/Optimus%20UI-2.0.2-0EA5E9?style=for-the-badge&logo=angular&logoColor=white" alt="Optimus UI 2.0.2" />
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase PostgreSQL + RLS" />
-  <img src="https://img.shields.io/badge/Vitest-5.0%20(289%20tests)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5.0" />
+  <img src="https://img.shields.io/badge/pdfmake-0.3.16%20(Lazy%20PDF)-E11D48?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="pdfmake 0.3.16" />
+  <img src="https://img.shields.io/badge/Vitest-5.0%20(331%20tests)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5.0" />
   <img src="https://img.shields.io/badge/ESLint-10%20%2B%20angular--eslint%2022-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint 10" />
 </p>
 
@@ -23,9 +24,9 @@ O sistema gerencia integralmente o fluxo de uma clínica médica com **controle 
 | Perfil | Shell | Principais Recursos |
 | :--- | :--- | :--- |
 | **Recepcionista** | ERP (`MainLayout`) | Torre de Controle do turno, cadastro/edição/inativação de pacientes, agenda médica por turnos (08h–12h e 13h30–19h), check-in com triagem pelo **Protocolo de Manchester**, controle de atrasos/faltas auditado e resolução de reagendamentos do portal. |
-| **Médico** | ERP (`MainLayout`) | Painel clínico priorizado por risco (Manchester), modo consulta da própria agenda, prontuário completo (**Anamnese contínua**, evolução, **Diagnóstico/CID-10** e histórico), **Receituário híbrido** (estoque da clínica + farmácia externa), análise de **reemissões retroativas** e solicitação de re-estoque. |
-| **Gerente de Estoque** | ERP (`MainLayout`) | Catálogo de medicamentos com alertas de reposição, entradas/saídas/ajustes via RPC atômica, aprovação/recebimento de pedidos de compra e **Auditoria Imutável** de movimentações. |
-| **Paciente** | Portal (`PatientLayout`) | Visão inicial com próxima consulta e resumo de receitas, visualização da **Ficha de Saúde (Anamnese)** em modo leitura, agendamento online via vitrine de especialistas com disponibilidade segura (LGPD), pedido de reagendamento/cancelamento (com aviso da regra de 2h) e acompanhamento de receituários com trava de validade e **solicitação de reemissão**. |
+| **Médico** | ERP (`MainLayout`) | Painel clínico priorizado por risco (Manchester), modo consulta da própria agenda, prontuário completo (**Anamnese contínua**, evolução, **Diagnóstico/CID-10** e histórico), **Receituário híbrido** (estoque da clínica + farmácia externa), análise de **reemissões retroativas**, emissão de **Laudos de Diagnóstico e Receituários em PDF** e solicitação de re-estoque. |
+| **Gerente de Estoque** | ERP (`MainLayout`) | Catálogo de medicamentos com alertas de reposição, entradas/saídas/ajustes via RPC atômica, aprovação/recebimento de pedidos de compra e **Auditoria Imutável** de movimentações com **filtro por período e exportação de Extrato em PDF**. |
+| **Paciente** | Portal (`PatientLayout`) | Visão inicial com próxima consulta e resumo de receitas, visualização da **Ficha de Saúde (Anamnese)** em modo leitura, agendamento online via vitrine de especialistas com disponibilidade segura (LGPD), pedido de reagendamento/cancelamento (com aviso da regra de 2h), download de **Laudos Clínicos em PDF** e acompanhamento de receituários com trava de validade, **emissão de Receita em PDF** e **solicitação de reemissão**. |
 
 ---
 
@@ -35,8 +36,9 @@ O sistema gerencia integralmente o fluxo de uma clínica médica com **controle 
 - **Signal Forms (`@angular/forms/signals`):** utilizado nos formulários de domínio com validação baseada em schema e atributos ARIA (`aria-invalid`, `aria-describedby`, `role="alert"`).
 - **Relógio Reativo (`ClockService`):** atualização periódica e via `visibilitychange` para indicadores de turno, atrasos, idade do paciente e validade de receituários.
 - **Segurança & Integridade no Banco:** políticas granulares de **RLS** no Supabase, funções **RPC transacionais** com `FOR UPDATE` e triggers SQL de validação (schema completo e idempotente em [`src/database/init.sql`](./src/database/init.sql)).
-- **Acessibilidade & Tema:** suporte a Dark/Light Mode com persistência e View Transitions API, foco gerenciado em drawers/diálogos e conformidade WCAG AA.
-- **Qualidade Automatizada:** 62 arquivos de teste (**289 testes unitários e de integração** com Vitest + `HttpTestingController`) e ESLint com regras de acessibilidade de templates.
+- **Relatórios Vetoriais em PDF (`pdfmake` Lazy):** motor de relatórios (`PdfReportService`) carregado sob demanda via `import()` dinâmico sem impactar o bundle inicial, com identidade hospitalar em A4 retrato, QR Code de autenticidade e carimbo médico em SVG para **Receituário Médico**, **Laudo de Diagnóstico Clínico** e **Extrato de Movimentações de Estoque por Período**.
+- **Acessibilidade & Tema:** suporte a Dark/Light Mode com persistência e View Transitions API, controle global de **escala tipográfica (`A- / 100% / A+` — 90% a 125%)** via `FontScaleService` (`--app-font-scale` + `localStorage`) presente no `Login`, `Topbar` e `PatientLayout`, anúncios em `aria-live="polite"`, foco gerenciado em drawers/diálogos e conformidade WCAG AA.
+- **Qualidade Automatizada:** 68 arquivos de teste (**331 testes unitários e de integração** com Vitest + `HttpTestingController`) e ESLint com regras de acessibilidade de templates.
 
 ---
 
@@ -161,7 +163,7 @@ Na própria tela de **Login** (`http://localhost:4200/login`), existem **botões
 | :--- | :--- | :--- | :--- | :--- |
 | **Recepcionista** | Camila Andrade | `recepcao@medicore.com` | `Clinica@2026` | `/dashboard` |
 | **Médico** | Dr. Henrique Vasconcelos | `medico@medicore.com` | `Clinica@2026` | `/dashboard` |
-| **Ger. de Estoque** | Roberto Silva | `estoque@medicore.com` | `Clinica@2026` | `/estoque` |
+| **Ger. de Estoque** | Roberto Nogueira | `estoque@medicore.com` | `Clinica@2026` | `/estoque` |
 | **Paciente** | Lucas Mendes | `paciente@medicore.com` | `Clinica@2026` | `/meu-portal` |
 
 ---
@@ -176,7 +178,7 @@ Na própria tela de **Login** (`http://localhost:4200/login`), existem **botões
 | `npm run build` | `npx ng build` | Gera o build otimizado de produção em `dist/infnet-angular-entrega/`. |
 | `npm run watch` | `npx ng build --watch --configuration development` | Compila em modo desenvolvimento observando alterações nos arquivos. |
 | `npm test` | `npx ng test` | Executa a suíte de testes unitários e de integração (Vitest) em modo interativo. |
-| `npx ng test --watch=false` | — | Executa todos os **289 testes** uma única vez (ideal para CI/avaliação rápida). |
+| `npx ng test --watch=false` | — | Executa todos os **331 testes** uma única vez (ideal para CI/avaliação rápida). |
 | `npm run lint` | `npx ng lint` | Executa o ESLint + `angular-eslint` em todos os arquivos `.ts` e `.html`. |
 | `npx ngc -p tsconfig.app.json --noEmit` | — | Valida a compilação estrita do TypeScript e dos templates Angular sem emitir arquivos. |
 

@@ -2,7 +2,13 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from '@openng/optimus-ui/api';
+import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { environment } from '../../../../../environments/environment';
+import {
+  PDF_MAKE_LOADER,
+  PdfMakeDocumentHandle,
+  PdfMakeRuntime,
+} from '../../../../core/reports/pdf-report.service';
 import { Consulta } from '../../models/consulta.model';
 import { Receituario } from '../../models/receituario.model';
 import { ReceituarioPanel } from './receituario-panel';
@@ -11,6 +17,11 @@ import { Medicamento } from '../../../estoque/models/estoque.model';
 describe('ReceituarioPanel', () => {
   let fixture: ComponentFixture<ReceituarioPanel>;
   let httpMock: HttpTestingController;
+  let openPdfSpy: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let downloadPdfSpy: ReturnType<typeof vi.fn<(filename?: string) => Promise<void>>>;
+  let createPdfSpy: ReturnType<
+    typeof vi.fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>
+  >;
 
   const restUrl = `${environment.supabaseUrl}/rest/v1`;
 
@@ -46,9 +57,23 @@ describe('ReceituarioPanel', () => {
   ];
 
   beforeEach(async () => {
+    openPdfSpy = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    downloadPdfSpy = vi.fn<(filename?: string) => Promise<void>>().mockResolvedValue(undefined);
+    createPdfSpy = vi
+      .fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>()
+      .mockReturnValue({ open: openPdfSpy, download: downloadPdfSpy });
+
     await TestBed.configureTestingModule({
       imports: [ReceituarioPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), MessageService],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MessageService,
+        {
+          provide: PDF_MAKE_LOADER,
+          useValue: (): Promise<PdfMakeRuntime> => Promise.resolve({ createPdf: createPdfSpy }),
+        },
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -365,5 +390,113 @@ describe('ReceituarioPanel', () => {
     expect(roEl.textContent).toContain('Catálogo da Clínica');
     expect(roEl.textContent).toContain('Beber bastante água.');
     expect(roEl.querySelector('form')).toBeNull();
+  });
+
+  it('exporta receituário válido com diagnóstico/CID, oculta botões quando vencido e exibe toast de erro', async () => {
+    const flushMicrotasks = async (): Promise<void> => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    const messageService = TestBed.inject(MessageService);
+    const toastSpy = vi.spyOn(messageService, 'add');
+
+    const activeRec: Receituario = {
+      id: 'rec-pdf-1',
+      consulta_id: 'cons-pdf-1',
+      paciente_id: 'pac-1',
+      medico_id: 'med-1',
+      emitido_em: '2026-12-03T14:00:00Z',
+      validade_ate: '2099-01-01T14:00:00Z',
+      status: 'ATIVO',
+      motivo_solicitacao_paciente: null,
+      justificativa_medico: null,
+      liberado_retroativamente_em: null,
+      observacoes_gerais: 'Tomar com água.',
+      itens: [
+        {
+          id: 'it-pdf-1',
+          receituario_id: 'rec-pdf-1',
+          medicamento_id: 'med-cat-1',
+          medicamento_nome: 'Amoxicilina 500mg',
+          dosagem: '1 cápsula',
+          frequencia: '8/8h',
+          duracao_dias: 7,
+          instrucoes: null,
+        },
+      ],
+    };
+
+    fixture.componentRef.setInput('consulta', {
+      ...openConsulta,
+      id: 'cons-pdf-1',
+      diagnostico: 'Faringite bacteriana',
+      cid_codigo: 'J02.9',
+      finalizada_em: '2026-12-03T15:00:00Z',
+    });
+    fixture.componentRef.setInput('pacienteNome', 'Lucas Mendes');
+    fixture.componentRef.setInput('pacienteDocumento', '***.482.910-**');
+    fixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/medicamentos` && r.method === 'GET').flush([]);
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([activeRec]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const viewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Visualizar PDF'),
+    );
+    const downloadBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Baixar Receita (PDF)'),
+    );
+    expect(viewBtn).toBeTruthy();
+    expect(downloadBtn).toBeTruthy();
+
+    viewBtn!.click();
+    await flushMicrotasks();
+
+    expect(createPdfSpy).toHaveBeenCalledTimes(1);
+    const doc = createPdfSpy.mock.calls[0]?.[0] as TDocumentDefinitions;
+    const serialized = JSON.stringify(doc.content);
+    expect(serialized).toContain('[J02.9] Faringite bacteriana');
+    expect(serialized).toContain('Amoxicilina 500mg');
+    expect(openPdfSpy).toHaveBeenCalledTimes(1);
+
+    downloadBtn!.click();
+    await flushMicrotasks();
+
+    expect(downloadPdfSpy).toHaveBeenCalledWith('receituario-lucas-mendes-03-12-2026.pdf');
+
+    downloadPdfSpy.mockRejectedValueOnce(new Error('Falha no download'));
+    downloadBtn!.click();
+    await flushMicrotasks();
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        summary: 'Não foi possível gerar o PDF',
+        detail: 'Falha no download',
+      }),
+    );
+
+    // Receituário vencido não deve exibir botões de exportação PDF
+    const expiredFixture = TestBed.createComponent(ReceituarioPanel);
+    expiredFixture.componentRef.setInput('consulta', {
+      ...openConsulta,
+      id: 'cons-pdf-exp',
+      finalizada_em: '2026-10-01T15:00:00Z',
+    });
+    expiredFixture.detectChanges();
+
+    httpMock.expectOne((r) => r.url === `${restUrl}/medicamentos` && r.method === 'GET').flush([]);
+    httpMock
+      .expectOne((r) => r.url === `${restUrl}/receituarios` && r.method === 'GET')
+      .flush([{ ...activeRec, id: 'rec-exp', consulta_id: 'cons-pdf-exp', status: 'VENCIDO' }]);
+    expiredFixture.detectChanges();
+
+    const expEl = expiredFixture.nativeElement as HTMLElement;
+    expect(expEl.textContent).not.toContain('Visualizar PDF');
+    expect(expEl.textContent).not.toContain('Baixar Receita (PDF)');
   });
 });

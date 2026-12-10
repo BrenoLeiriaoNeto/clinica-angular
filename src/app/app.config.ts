@@ -15,6 +15,7 @@ import { ThemeService } from './core/theme/theme.service';
 import { ConfirmationService, MessageService } from '@openng/optimus-ui/api';
 import { registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
+import { FontScaleService } from './core/accessibility/font-scale.service';
 
 registerLocaleData(localePt);
 
@@ -25,6 +26,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withInterceptors([supabaseInterceptor])),
     provideAppInitializer(() => {
       inject(ThemeService);
+      inject(FontScaleService);
     }),
     MessageService,
     ConfirmationService,

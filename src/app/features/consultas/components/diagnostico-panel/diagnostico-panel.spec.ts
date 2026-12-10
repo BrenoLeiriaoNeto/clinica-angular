@@ -2,13 +2,25 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MessageService } from '@openng/optimus-ui/api';
+import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 import { environment } from '../../../../../environments/environment';
+import {
+  PDF_MAKE_LOADER,
+  PdfMakeDocumentHandle,
+  PdfMakeRuntime,
+} from '../../../../core/reports/pdf-report.service';
+import { Anamnese } from '../../models/anamnese.model';
 import { Consulta } from '../../models/consulta.model';
 import { DiagnosticoPanel } from './diagnostico-panel';
 
 describe('DiagnosticoPanel', () => {
   let fixture: ComponentFixture<DiagnosticoPanel>;
   let httpMock: HttpTestingController;
+  let openPdfSpy: ReturnType<typeof vi.fn<() => Promise<void>>>;
+  let downloadPdfSpy: ReturnType<typeof vi.fn<(filename?: string) => Promise<void>>>;
+  let createPdfSpy: ReturnType<
+    typeof vi.fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>
+  >;
 
   const consultasUrl = `${environment.supabaseUrl}/rest/v1/consultas`;
   const rpcUrl = `${environment.supabaseUrl}/rest/v1/rpc`;
@@ -29,9 +41,23 @@ describe('DiagnosticoPanel', () => {
   };
 
   beforeEach(async () => {
+    openPdfSpy = vi.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    downloadPdfSpy = vi.fn<(filename?: string) => Promise<void>>().mockResolvedValue(undefined);
+    createPdfSpy = vi
+      .fn<(doc: TDocumentDefinitions) => PdfMakeDocumentHandle>()
+      .mockReturnValue({ open: openPdfSpy, download: downloadPdfSpy });
+
     await TestBed.configureTestingModule({
       imports: [DiagnosticoPanel],
-      providers: [provideHttpClient(), provideHttpClientTesting(), MessageService],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        MessageService,
+        {
+          provide: PDF_MAKE_LOADER,
+          useValue: (): Promise<PdfMakeRuntime> => Promise.resolve({ createPdf: createPdfSpy }),
+        },
+      ],
     }).compileComponents();
 
     httpMock = TestBed.inject(HttpTestingController);
@@ -194,5 +220,78 @@ describe('DiagnosticoPanel', () => {
       .flush({}, { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
     expect(el.querySelector('[role="alert"]')).toBeTruthy();
+  });
+
+  it('exporta laudo em PDF (visualizar e baixar) com anamnese e exibe toast de erro quando falha', async () => {
+    const flushMicrotasks = async (): Promise<void> => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    const messageService = TestBed.inject(MessageService);
+    const toastSpy = vi.spyOn(messageService, 'add');
+
+    const anamnese: Anamnese = {
+      id: 'anam-1',
+      paciente_id: 'pac-1',
+      tipo_sanguineo: 'O+',
+      alergias: 'Dipirona sódica',
+      condicoes_cronicas: null,
+      medicacoes_uso_continuo: null,
+      cirurgias_previas: null,
+      historico_familiar: null,
+      observacoes_gerais: 'Boa evolução clínica.',
+      atualizado_por_id: 'med-1',
+      criado_em: '2026-12-01T10:00:00Z',
+      atualizado_em: '2026-12-01T10:00:00Z',
+    };
+
+    fixture.componentRef.setInput('consulta', {
+      ...openConsulta,
+      diagnostico: 'Hipertensão controlada',
+      cid_codigo: 'I10',
+      finalizada_em: '2026-12-02T14:30:00Z',
+    });
+    fixture.componentRef.setInput('pacienteNome', 'Lucas Mendes');
+    fixture.componentRef.setInput('pacienteDocumento', '***.482.910-**');
+    fixture.componentRef.setInput('anamnese', anamnese);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const viewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Visualizar Laudo'),
+    );
+    const downloadBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Baixar Laudo (PDF)'),
+    );
+    expect(viewBtn).toBeTruthy();
+    expect(downloadBtn).toBeTruthy();
+
+    viewBtn!.click();
+    await flushMicrotasks();
+
+    expect(createPdfSpy).toHaveBeenCalledTimes(1);
+    const generatedDoc = createPdfSpy.mock.calls[0]?.[0] as TDocumentDefinitions;
+    const serialized = JSON.stringify(generatedDoc.content);
+    expect(serialized).toContain('Lucas Mendes');
+    expect(serialized).toContain('Dipirona sódica');
+    expect(serialized).toContain('Boa evolução clínica.');
+    expect(openPdfSpy).toHaveBeenCalledTimes(1);
+
+    downloadBtn!.click();
+    await flushMicrotasks();
+
+    expect(downloadPdfSpy).toHaveBeenCalledWith('laudo-consulta-lucas-mendes-02-12-2026.pdf');
+
+    openPdfSpy.mockRejectedValueOnce(new Error('Pop-up bloqueado'));
+    viewBtn!.click();
+    await flushMicrotasks();
+
+    expect(toastSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        severity: 'error',
+        summary: 'Não foi possível gerar o laudo',
+        detail: 'Pop-up bloqueado',
+      }),
+    );
   });
 });
