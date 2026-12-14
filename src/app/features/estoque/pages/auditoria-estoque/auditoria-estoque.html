@@ -242,7 +242,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (mov of filteredMovimentacoes(); track mov.id) {
+            @for (mov of paginatedMovimentacoes(); track mov.id) {
               <tr>
                 <td class="data-table__num">{{ mov.criado_em | date: 'dd/MM/yyyy HH:mm' }}</td>
                 <td>
@@ -291,6 +291,13 @@
           </tbody>
         </table>
       </div>
+
+      <app-table-paginator
+        [totalItems]="filteredMovimentacoes().length"
+        [(page)]="currentPage"
+        [(pageSize)]="pageSize"
+        itemLabel="movimentações"
+      />
     }
   </div>
 </section>

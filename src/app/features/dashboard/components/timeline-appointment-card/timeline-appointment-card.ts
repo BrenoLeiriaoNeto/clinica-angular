@@ -5,12 +5,13 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { DatePipe } from '@angular/common';
 import { formatOverdueLabel, getOverdueMinutes } from '../../../agendamentos/utils/agenda-rules';
 import { ClockService } from '../../../../core/time/clock.service';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
 
 export type TimelineCardMode = 'RECEPTION' | 'DOCTOR';
 
 @Component({
   selector: 'app-timeline-appointment-card',
-  imports: [DatePipe, Button, StatusBadge],
+  imports: [DatePipe, Button, StatusBadge, Tooltip],
   templateUrl: './timeline-appointment-card.html',
   styleUrl: './timeline-appointment-card.scss',
 })

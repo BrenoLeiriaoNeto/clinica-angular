@@ -2,6 +2,8 @@
   <div class="topbar__left">
     <div class="topbar__pill topbar__pill--breadcrumb">
       <p-button
+        pTooltip="Abrir ou fechar menu"
+        tooltipPosition="bottom"
         icon="pi pi-bars"
         [text]="true"
         [rounded]="true"
@@ -76,6 +78,8 @@
       ></span>
 
       <p-button
+        [pTooltip]="isDarkMode() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+        tooltipPosition="bottom"
         [icon]="isDarkMode() ? 'pi pi-sun' : 'pi pi-moon'"
         [text]="true"
         [rounded]="true"

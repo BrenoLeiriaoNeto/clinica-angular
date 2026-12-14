@@ -476,4 +476,59 @@ describe('AuditoriaEstoquePage (Integração)', () => {
       }),
     );
   });
+
+  it('pagina a tabela sem truncar o extrato PDF (exporta todas as movimentações filtradas)', async () => {
+    const flushMicrotasks = async (): Promise<void> => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    const twelveMovs = Array.from({ length: 12 }, (_, idx) => ({
+      id: `mov-p-${idx + 1}`,
+      medicamento_id: 'med-1',
+      tipo: 'ENTRADA' as const,
+      quantidade_anterior: idx * 10,
+      quantidade_movimentada: 10,
+      quantidade_posterior: (idx + 1) * 10,
+      gerente_responsavel_id: 'ger-1',
+      medico_solicitante_id: null,
+      observacao: `Lote #${idx + 1}`,
+      criado_em: `2026-12-05T${String(10 + idx).padStart(2, '0')}:00:00Z`,
+      medicamento: {
+        id: 'med-1',
+        codigo_sku: 'MED-001',
+        nome: 'Amoxicilina 500mg',
+        unidade_medida: 'Caixa',
+      },
+      gerente: { id: 'ger-1', nome_completo: 'Roberto Nogueira' },
+    }));
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/estoque_movimentacoes`)
+      .flush(twelveMovs);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('tbody tr').length).toBe(10);
+    expect(el.textContent).toContain('Mostrando 1–10 de 12 movimentações');
+
+    // Exportar na página 1 deve incluir todas as 12 movimentações (inclusive Lote #12)
+    const viewBtn = Array.from(el.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.includes('Visualizar Extrato'),
+    )!;
+    viewBtn.click();
+    await flushMicrotasks();
+
+    const doc = createPdfSpy.mock.calls[0]?.[0] as TDocumentDefinitions;
+    const serialized = JSON.stringify(doc.content);
+    expect(serialized).toContain('Lote #1');
+    expect(serialized).toContain('Lote #12');
+    expect(serialized).toContain('12 movimentação(ões) listada(s)');
+
+    // Navega para página 2 -> exibe as 2 restantes
+    el.querySelector<HTMLButtonElement>('button[aria-label="Ir para a próxima página"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(2);
+    expect(el.textContent).toContain('Mostrando 11–12 de 12 movimentações');
+  });
 });

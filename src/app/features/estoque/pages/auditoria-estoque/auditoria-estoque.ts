@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { AuditoriaEstoqueService } from '../../services/auditoria-estoque.service';
 import { TipoMovimentacao } from '../../models/estoque.model';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -19,6 +28,10 @@ import {
   buildMovimentacoesExtratoPdf,
   buildMovimentacoesFilename,
 } from '../../reports/movimentacoes-pdf.builder';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 const TIPO_FILTER_LABELS: Record<'TODOS' | TipoMovimentacao, string> = {
   TODOS: 'Todos os tipos',
@@ -31,7 +44,17 @@ const TIPO_FILTER_LABELS: Record<'TODOS' | TipoMovimentacao, string> = {
   selector: 'app-auditoria-estoque-page',
   templateUrl: './auditoria-estoque.html',
   styleUrl: '../estoque-pages.scss',
-  imports: [InputText, DatePipe, StatusBadge, RouterLink, Message, Button, PageHeader, DatePicker],
+  imports: [
+    InputText,
+    DatePipe,
+    StatusBadge,
+    RouterLink,
+    Message,
+    Button,
+    PageHeader,
+    DatePicker,
+    TablePaginator,
+  ],
 })
 export class AuditoriaEstoquePage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -48,6 +71,7 @@ export class AuditoriaEstoquePage implements OnInit {
   protected readonly tipoFilter = signal<'TODOS' | TipoMovimentacao>('TODOS');
   protected readonly dataInicio = signal<Date | null>(null);
   protected readonly dataFim = signal<Date | null>(null);
+  protected readonly pageSize = signal(10);
   protected readonly exportingAction = signal<'OPEN' | 'DOWNLOAD' | null>(null);
 
   protected readonly maxDate = computed(() => this.clock.now());
@@ -110,6 +134,45 @@ export class AuditoriaEstoquePage implements OnInit {
       );
     });
   });
+
+  protected readonly currentPage = linkedSignal<
+    {
+      term: string;
+      tipo: 'TODOS' | TipoMovimentacao;
+      startMs: number | null;
+      endMs: number | null;
+      size: number;
+      total: number;
+    },
+    number
+  >({
+    source: () => ({
+      term: this.searchTerm(),
+      tipo: this.tipoFilter(),
+      startMs: this.dataInicio()?.getTime() ?? null,
+      endMs: this.dataFim()?.getTime() ?? null,
+      size: this.pageSize(),
+      total: this.filteredMovimentacoes().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+
+      const filterOrSizeChanged =
+        previous.source.term !== src.term ||
+        previous.source.tipo !== src.tipo ||
+        previous.source.startMs !== src.startMs ||
+        previous.source.endMs !== src.endMs ||
+        previous.source.size !== src.size;
+
+      if (filterOrSizeChanged) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedMovimentacoes = computed(() =>
+    paginateItems(this.filteredMovimentacoes(), this.currentPage(), this.pageSize()),
+  );
 
   ngOnInit(): void {
     this.reload();

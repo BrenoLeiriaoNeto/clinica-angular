@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/Optimus%20UI-2.0.2-0EA5E9?style=for-the-badge&logo=angular&logoColor=white" alt="Optimus UI 2.0.2" />
   <img src="https://img.shields.io/badge/Supabase-PostgreSQL%20%2B%20RLS-3FCF8E?style=for-the-badge&logo=supabase&logoColor=white" alt="Supabase PostgreSQL + RLS" />
   <img src="https://img.shields.io/badge/pdfmake-0.3.16%20(Lazy%20PDF)-E11D48?style=for-the-badge&logo=adobeacrobatreader&logoColor=white" alt="pdfmake 0.3.16" />
-  <img src="https://img.shields.io/badge/Vitest-5.0%20(331%20tests)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5.0" />
+  <img src="https://img.shields.io/badge/Vitest-5.0%20(338%20tests)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest 5.0" />
   <img src="https://img.shields.io/badge/ESLint-10%20%2B%20angular--eslint%2022-4B32C3?style=for-the-badge&logo=eslint&logoColor=white" alt="ESLint 10" />
 </p>
 
@@ -30,15 +30,25 @@ O sistema gerencia integralmente o fluxo de uma clínica médica com **controle 
 
 ---
 
+## 📌 Nota sobre Escopo & Dados Iniciais (Seed)
+
+> [!NOTE]
+> Como o objetivo principal deste projeto foi **aprofundar o domínio do Angular moderno (v22+)** — explorando Signals, Signal Forms, arquitetura LIFT, RBAC com dual shell, integração com Supabase (RLS e RPCs), relatórios PDF sob demanda, acessibilidade e testes automatizados —, optou-se conscientemente por **não construir um módulo administrativo de CRUD de funcionários** (que exigiria cadastros específicos e redundantes para Recepcionista, Médicos e Gerente de Estoque).
+>
+> Em vez disso, a equipe interna e uma massa realista de dados são provisionadas diretamente via **seed inicial em [`src/database/init.sql`](./src/database/init.sql)**, permitindo testar e avaliar todos os fluxos do sistema imediatamente. Para contemplar um **CRUD completo e aderente ao domínio real da clínica**, manteve-se o gerenciamento integral de **Pacientes** sob responsabilidade da **Recepcionista** (além do catálogo de medicamentos no módulo de Estoque).
+
+---
+
 ## 🧰 Destaques Técnicos & Arquitetura
 
 - **Angular v22+ Moderno:** 100% Standalone Components, controle de fluxo nativo (`@if`, `@for`, `@switch`), `@Service()`, `inject()`, `input()`, `output()`, `model()`, `computed()`, `linkedSignal()`, `effect((onCleanup) => ...)` e lazy loading por feature com `canMatch`.
 - **Signal Forms (`@angular/forms/signals`):** utilizado nos formulários de domínio com validação baseada em schema e atributos ARIA (`aria-invalid`, `aria-describedby`, `role="alert"`).
 - **Relógio Reativo (`ClockService`):** atualização periódica e via `visibilitychange` para indicadores de turno, atrasos, idade do paciente e validade de receituários.
-- **Segurança & Integridade no Banco:** políticas granulares de **RLS** no Supabase, funções **RPC transacionais** com `FOR UPDATE` e triggers SQL de validação (schema completo e idempotente em [`src/database/init.sql`](./src/database/init.sql)).
+- **Segurança & Integridade no Banco:** políticas granulares de **RLS** no Supabase, funções **RPC transacionais** com `FOR UPDATE`, triggers SQL de validação e script completo de criação + **reset/seed dinâmico em dias úteis** ([`src/database/init.sql`](./src/database/init.sql)).
 - **Relatórios Vetoriais em PDF (`pdfmake` Lazy):** motor de relatórios (`PdfReportService`) carregado sob demanda via `import()` dinâmico sem impactar o bundle inicial, com identidade hospitalar em A4 retrato, QR Code de autenticidade e carimbo médico em SVG para **Receituário Médico**, **Laudo de Diagnóstico Clínico** e **Extrato de Movimentações de Estoque por Período**.
+- **Paginação Reutilizável & Tooltips:** componente standalone `<app-table-paginator>` (5, 10 ou 20 linhas, navegação com reticências dinâmicas e reset automático via `linkedSignal`) integrado às **9 tabelas do sistema**, além de **tooltips padronizados (`pTooltip`)** em todos os botões somente-ícone.
 - **Acessibilidade & Tema:** suporte a Dark/Light Mode com persistência e View Transitions API, controle global de **escala tipográfica (`A- / 100% / A+` — 90% a 125%)** via `FontScaleService` (`--app-font-scale` + `localStorage`) presente no `Login`, `Topbar` e `PatientLayout`, anúncios em `aria-live="polite"`, foco gerenciado em drawers/diálogos e conformidade WCAG AA.
-- **Qualidade Automatizada:** 68 arquivos de teste (**331 testes unitários e de integração** com Vitest + `HttpTestingController`) e ESLint com regras de acessibilidade de templates.
+- **Qualidade Automatizada:** 69 arquivos de teste (**338 testes unitários e de integração** com Vitest + `HttpTestingController`) e ESLint com regras de acessibilidade de templates.
 
 ---
 
@@ -50,7 +60,7 @@ Antes de começar, certifique-se de ter instalado na máquina:
 - **Node.js `v26.13.1`** *(versão exigida pelo Angular CLI 22.2.7 — o projeto inclui um arquivo [`.nvmrc`](./.nvmrc) para facilitar a troca automática)*
 - **npm `v11+`** *(instalado automaticamente junto com o Node.js)*
 
-> 💡 **Sobre o Backend (Supabase):** a aplicação já vem configurada em [`src/environments/environment.ts`](./src/environments/environment.ts) apontando para a instância do Supabase na nuvem com os dados de demonstração pré-carregados. **Não é necessário instalar banco de dados local** para avaliar a aplicação. Caso deseje replicar o banco em uma instância própria, basta executar o script idempotente [`src/database/init.sql`](./src/database/init.sql) no SQL Editor do Supabase.
+> 💡 **Sobre o Backend (Supabase):** a aplicação já vem configurada em [`src/environments/environment.ts`](./src/environments/environment.ts) apontando para a instância do Supabase na nuvem com os dados de demonstração pré-carregados. **Não é necessário instalar banco de dados local** para avaliar a aplicação. Caso deseje replicar ou **resetar a base de demonstração** em uma instância própria, basta executar [`src/database/init.sql`](./src/database/init.sql) no SQL Editor do Supabase *(atenção: a Seção 6 limpa e recria integralmente os dados de teste em dias úteis dinâmicos)*.
 
 ---
 
@@ -178,7 +188,7 @@ Na própria tela de **Login** (`http://localhost:4200/login`), existem **botões
 | `npm run build` | `npx ng build` | Gera o build otimizado de produção em `dist/infnet-angular-entrega/`. |
 | `npm run watch` | `npx ng build --watch --configuration development` | Compila em modo desenvolvimento observando alterações nos arquivos. |
 | `npm test` | `npx ng test` | Executa a suíte de testes unitários e de integração (Vitest) em modo interativo. |
-| `npx ng test --watch=false` | — | Executa todos os **331 testes** uma única vez (ideal para CI/avaliação rápida). |
+| `npx ng test --watch=false` | — | Executa todos os **338 testes** uma única vez (ideal para CI/avaliação rápida). |
 | `npm run lint` | `npx ng lint` | Executa o ESLint + `angular-eslint` em todos os arquivos `.ts` e `.html`. |
 | `npx ngc -p tsconfig.app.json --noEmit` | — | Valida a compilação estrita do TypeScript e dos templates Angular sem emitir arquivos. |
 
@@ -187,4 +197,4 @@ Na própria tela de **Login** (`http://localhost:4200/login`), existem **botões
 ## 📚 Documentação Complementar
 
 - [**DESCRITIVO.md**](./DESCRITIVO.md) — Arquitetura detalhada, fluxos de negócio, registro de desafios superados e uso crítico de IA.
-- [**src/database/init.sql**](./src/database/init.sql) — Script SQL completo (tabelas, índices, triggers, RPCs atômicas, RLS e seeds).
+- [**src/database/init.sql**](./src/database/init.sql) — Script SQL completo (tabelas, índices, triggers, RPCs atômicas, RLS e reset/seed dinâmico de demonstração).

@@ -155,7 +155,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (med of filteredMedicamentos(); track med.id) {
+            @for (med of paginatedMedicamentos(); track med.id) {
               <tr
                 [class.data-table__row--alert]="med.ativo && med.status === 'REPOSICAO'"
                 [class.data-table__row--inactive]="!med.ativo"
@@ -186,6 +186,8 @@
                 <td>
                   <div class="data-table__actions">
                     <p-button
+                      pTooltip="Visualizar detalhes"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-eye"
                       severity="secondary"
@@ -196,6 +198,8 @@
                     />
                     <p-button
                       *appHasRole="'GERENTE_ESTOQUE'"
+                      pTooltip="Movimentar saldo"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-arrow-right-arrow-left"
                       severity="info"
@@ -207,6 +211,8 @@
                     />
                     <p-button
                       *appHasRole="['MEDICO', 'GERENTE_ESTOQUE']"
+                      pTooltip="Solicitar re-estoque"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-shopping-cart"
                       severity="warn"
@@ -218,6 +224,8 @@
                     />
                     <p-button
                       *appHasRole="'GERENTE_ESTOQUE'"
+                      pTooltip="Editar"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-pencil"
                       severity="secondary"
@@ -228,6 +236,8 @@
                     />
                     <p-button
                       *appHasRole="'GERENTE_ESTOQUE'"
+                      [pTooltip]="med.ativo ? 'Descontinuar' : 'Reativar'"
+                      tooltipPosition="top"
                       type="button"
                       [icon]="med.ativo ? 'pi pi-ban' : 'pi pi-refresh'"
                       [severity]="med.ativo ? 'danger' : 'success'"
@@ -243,6 +253,13 @@
           </tbody>
         </table>
       </div>
+
+      <app-table-paginator
+        [totalItems]="filteredMedicamentos().length"
+        [(page)]="currentPage"
+        [(pageSize)]="pageSize"
+        itemLabel="medicamentos"
+      />
     }
   </div>
 </section>

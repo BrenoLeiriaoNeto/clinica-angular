@@ -216,4 +216,58 @@ describe('EstoqueListPage (Integração)', () => {
     fixture.detectChanges();
     expect(el.textContent).toContain('Código SKU');
   });
+
+  it('pagina o catálogo em 5, 10 e 20 linhas, navega entre páginas e reseta para página 1 ao filtrar', () => {
+    const manyItems: Medicamento[] = Array.from({ length: 14 }, (_, idx) => ({
+      ...mockCatalogo[0]!,
+      id: `med-${idx + 1}`,
+      codigo_sku: `MED-${String(idx + 1).padStart(3, '0')}`,
+      nome: `Medicamento ${idx + 1}`,
+      status: idx < 5 ? 'REPOSICAO' : 'NORMAL',
+      ativo: true,
+    }));
+
+    fixture.detectChanges();
+    httpMock
+      .expectOne((r) => r.url === `${environment.supabaseUrl}/rest/v1/medicamentos`)
+      .flush(manyItems);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    // Padrão: 10 linhas por página -> página 1 exibe 10 de 14
+    expect(el.querySelectorAll('tbody tr').length).toBe(10);
+    expect(el.textContent).toContain('Mostrando 1–10 de 14 medicamentos');
+
+    // Avança para página 2 -> exibe as 4 restantes
+    el.querySelector<HTMLButtonElement>('button[aria-label="Ir para a próxima página"]')!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(4);
+    expect(el.textContent).toContain('Mostrando 11–14 de 14 medicamentos');
+
+    // Aplica filtro de busca estando na página 2 -> reseta automaticamente para página 1
+    const searchInput = el.querySelector<HTMLInputElement>('#estoque-search')!;
+    searchInput.value = 'Medicamento 1';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(el.querySelector('button[aria-current="page"]')?.textContent?.trim()).toBe('1');
+
+    // Limpa busca e muda para 5 linhas por página -> 3 páginas
+    searchInput.value = '';
+    searchInput.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const sizeSelect = el.querySelector<HTMLSelectElement>('.table-paginator__select')!;
+    sizeSelect.value = '5';
+    sizeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(5);
+    expect(el.textContent).toContain('Mostrando 1–5 de 14 medicamentos');
+
+    // Muda para 20 linhas por página -> exibe todos os 14 em uma única página
+    sizeSelect.value = '20';
+    sizeSelect.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(el.querySelectorAll('tbody tr').length).toBe(14);
+    expect(el.textContent).toContain('Mostrando 1–14 de 14 medicamentos');
+  });
 });
