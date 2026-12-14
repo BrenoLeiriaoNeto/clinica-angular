@@ -45,6 +45,11 @@ import { AgendaSlotCard } from '../../components/agenda-slot-card/agenda-slot-ca
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { ClockService } from '../../../../core/time/clock.service';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 type AgendaTab = 'GRADE' | 'FILA' | 'SOLICITACOES';
 
@@ -74,6 +79,8 @@ const QUEUE_STATUS_ORDER: Record<AgendamentoStatus, number> = {
     DatePicker,
     Message,
     PageHeader,
+    Tooltip,
+    TablePaginator,
   ],
 })
 export class AgendaPage implements OnInit {
@@ -89,6 +96,8 @@ export class AgendaPage implements OnInit {
   protected readonly selectedDate = signal<Date>(this.initialDate);
   protected readonly activeTab = signal<AgendaTab>('GRADE');
   protected readonly queueMedicoFilter = signal<string>('TODOS');
+  protected readonly filaPageSize = signal(10);
+  protected readonly solicitacoesPageSize = signal(10);
 
   protected readonly agendamentoDialogVisible = signal(false);
   protected readonly triagemDialogVisible = signal(false);
@@ -216,6 +225,48 @@ export class AgendaPage implements OnInit {
         return new Date(a.data_hora_inicio).getTime() - new Date(b.data_hora_inicio).getTime();
       });
   });
+
+  protected readonly filaPage = linkedSignal<
+    { medico: string; size: number; total: number },
+    number
+  >({
+    source: () => ({
+      medico: this.queueMedicoFilter(),
+      size: this.filaPageSize(),
+      total: this.filaDoDiaOrdenada().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+      if (previous.source.medico !== src.medico || previous.source.size !== src.size) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedFilaDoDia = computed(() =>
+    paginateItems(this.filaDoDiaOrdenada(), this.filaPage(), this.filaPageSize()),
+  );
+
+  protected readonly solicitacoesPage = linkedSignal<{ size: number; total: number }, number>({
+    source: () => ({
+      size: this.solicitacoesPageSize(),
+      total: this.agendamentosService.solicitacoesReagendamento().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+      if (previous.source.size !== src.size) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedSolicitacoes = computed(() =>
+    paginateItems(
+      this.agendamentosService.solicitacoesReagendamento(),
+      this.solicitacoesPage(),
+      this.solicitacoesPageSize(),
+    ),
+  );
 
   protected readonly totalConfirmadosHoje = computed(
     () =>

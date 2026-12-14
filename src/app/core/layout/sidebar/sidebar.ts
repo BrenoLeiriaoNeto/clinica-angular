@@ -4,6 +4,7 @@ import { AuthService } from '../../auth/auth.service';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { Button } from '@openng/optimus-ui/button';
 import { Tag } from '@openng/optimus-ui/tag';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
 import { AnamneseService } from '../../../features/consultas/services/anamnese.service';
 import { ConsultasService } from '../../../features/consultas/services/consultas.service';
 import { ReceituariosService } from '../../../features/consultas/services/receituarios.service';
@@ -86,7 +87,7 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 @Component({
-  imports: [RouterLink, Button, Tag, RouterLinkActive],
+  imports: [RouterLink, Button, Tag, RouterLinkActive, Tooltip],
   selector: 'app-sidebar',
   styleUrl: './sidebar.scss',
   templateUrl: './sidebar.html',

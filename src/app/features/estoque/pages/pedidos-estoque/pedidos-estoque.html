@@ -144,7 +144,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (pedido of filteredPedidos(); track pedido.id) {
+            @for (pedido of paginatedPedidos(); track pedido.id) {
               <tr>
                 <td class="data-table__num">{{ pedido.criado_em | date: 'dd/MM/yyyy HH:mm' }}</td>
                 <td>
@@ -213,6 +213,8 @@
                         (onClick)="requestTransition(pedido, 'RECEBIDO')"
                       />
                       <p-button
+                        pTooltip="Cancelar pedido"
+                        tooltipPosition="top"
                         type="button"
                         icon="pi pi-times"
                         severity="danger"
@@ -230,6 +232,13 @@
           </tbody>
         </table>
       </div>
+
+      <app-table-paginator
+        [totalItems]="filteredPedidos().length"
+        [(page)]="currentPage"
+        [(pageSize)]="pageSize"
+        itemLabel="pedidos"
+      />
     }
   </div>
 </section>

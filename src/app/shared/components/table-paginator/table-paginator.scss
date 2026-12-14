@@ -1,0 +1,135 @@
+@use "variables" as *;
+@use "mixins" as *;
+
+.table-paginator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-sm $space-md;
+  padding-top: $space-md;
+  margin-top: $space-md;
+  border-top: 1px solid $surface-border;
+
+  &__summary {
+    font-size: 0.82rem;
+    color: $text-muted;
+    font-variant-numeric: tabular-nums;
+
+    strong {
+      color: $text-color;
+      font-weight: 600;
+    }
+  }
+
+  &__pages {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    flex-wrap: nowrap;
+  }
+
+  &__btn {
+    appearance: none;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.45rem;
+    border-radius: $radius-md;
+    border: 1px solid $surface-border;
+    background: $surface-card;
+    color: $text-color;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover:not(:disabled) {
+      background: var(--app-table-row-hover);
+      border-color: $primary-color;
+      color: $primary-color;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    &--active {
+      background: var(--app-sidebar-link-active-bg);
+      border-color: $primary-color;
+      color: var(--app-sidebar-link-active-text);
+      font-weight: 700;
+
+      &:hover:not(:disabled) {
+        background: var(--app-sidebar-link-active-bg);
+        color: var(--app-sidebar-link-active-text);
+      }
+    }
+  }
+
+  &__ellipsis {
+    min-width: 1.5rem;
+    text-align: center;
+    color: $text-muted;
+    font-weight: 600;
+    user-select: none;
+  }
+
+  &__size {
+    display: inline-flex;
+    align-items: center;
+    gap: $space-xs;
+
+    label {
+      font-size: 0.82rem;
+      color: $text-muted;
+      white-space: nowrap;
+    }
+  }
+
+  &__select {
+    min-width: 4.25rem;
+    padding: 0.35rem 0.55rem;
+    border-radius: $radius-md;
+    border: 1px solid $surface-border;
+    background: $surface-card;
+    color: $text-color;
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+
+    &:focus-visible {
+      outline: 2px solid $primary-color;
+      outline-offset: 1px;
+      border-color: $primary-color;
+    }
+
+    option {
+      background: $surface-card;
+      color: $text-color;
+    }
+  }
+
+  @include respond-down(md) {
+    justify-content: center;
+
+    &__summary {
+      width: 100%;
+      text-align: center;
+    }
+  }
+}

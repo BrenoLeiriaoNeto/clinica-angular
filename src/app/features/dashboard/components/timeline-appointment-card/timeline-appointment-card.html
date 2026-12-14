@@ -116,6 +116,8 @@
 
       @if (canModify()) {
         <p-button
+          pTooltip="Reagendar consulta"
+          tooltipPosition="top"
           type="button"
           icon="pi pi-calendar"
           severity="secondary"
@@ -136,6 +138,8 @@
           />
         } @else {
           <p-button
+            pTooltip="Desmarcar consulta"
+            tooltipPosition="top"
             type="button"
             icon="pi pi-times"
             severity="danger"

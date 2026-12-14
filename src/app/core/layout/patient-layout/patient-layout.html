@@ -43,6 +43,8 @@
         <app-font-scale-controls />
 
         <p-button
+          [pTooltip]="themeService.isDark() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+          tooltipPosition="bottom"
           type="button"
           [icon]="themeService.isDark() ? 'pi pi-sun' : 'pi pi-moon'"
           severity="secondary"

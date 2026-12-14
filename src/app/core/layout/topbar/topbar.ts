@@ -6,9 +6,10 @@ import { ThemeService } from '../../theme/theme.service';
 import { BreadcrumbService } from '../breadcrumb/breadcrumb.service';
 import { RouterLink } from '@angular/router';
 import { FontScaleControls } from '../../../shared/components/font-scale-controls/font-scale-controls';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
 
 @Component({
-  imports: [Button, Avatar, RouterLink, FontScaleControls],
+  imports: [Button, Avatar, RouterLink, FontScaleControls, Tooltip],
   selector: 'app-topbar',
   styleUrl: './topbar.scss',
   templateUrl: './topbar.html',

@@ -1,4 +1,12 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { PacientesService } from '../../services/pacientes.service';
 import { Paciente } from '../../models/paciente.model';
@@ -12,6 +20,11 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { InputText } from '@openng/optimus-ui/inputtext';
 import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 @Component({
   selector: 'app-pacientes-list-page',
@@ -25,6 +38,8 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
     InputText,
     Message,
     PageHeader,
+    Tooltip,
+    TablePaginator,
   ],
 })
 export class PacientesListPage implements OnInit {
@@ -34,6 +49,7 @@ export class PacientesListPage implements OnInit {
 
   protected readonly searchTerm = signal('');
   protected readonly showInactive = signal(false);
+  protected readonly pageSize = signal(10);
 
   protected readonly formDialogVisible = signal(false);
   protected readonly selectedPaciente = signal<Paciente | null>(null);
@@ -61,6 +77,34 @@ export class PacientesListPage implements OnInit {
       );
     });
   });
+
+  protected readonly currentPage = linkedSignal<
+    { term: string; showInactive: boolean; size: number; total: number },
+    number
+  >({
+    source: () => ({
+      term: this.searchTerm(),
+      showInactive: this.showInactive(),
+      size: this.pageSize(),
+      total: this.filteredPacientes().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+
+      const filterOrSizeChanged =
+        previous.source.term !== src.term ||
+        previous.source.showInactive !== src.showInactive ||
+        previous.source.size !== src.size;
+
+      if (filterOrSizeChanged) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedPacientes = computed(() =>
+    paginateItems(this.filteredPacientes(), this.currentPage(), this.pageSize()),
+  );
 
   ngOnInit(): void {
     this.reload();

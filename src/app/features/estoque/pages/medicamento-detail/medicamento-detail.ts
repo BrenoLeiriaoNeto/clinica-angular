@@ -1,4 +1,13 @@
-import { Component, computed, DestroyRef, inject, input, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  input,
+  linkedSignal,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { MedicamentosService } from '../../services/medicamentos.service';
 import { AuditoriaEstoqueService } from '../../services/auditoria-estoque.service';
@@ -15,6 +24,10 @@ import { PageHeader } from '../../../../shared/components/page-header/page-heade
 import { DatePipe } from '@angular/common';
 import { HasRoleDirective } from '../../../../shared/directives/has-role.directive';
 import { AuthService } from '../../../../core/auth/auth.service';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 @Component({
   selector: 'app-medicamento-detail-page',
@@ -31,6 +44,7 @@ import { AuthService } from '../../../../core/auth/auth.service';
     StatusBadge,
     Button,
     PageHeader,
+    TablePaginator,
   ],
 })
 export class MedicamentoDetailPage implements OnInit {
@@ -46,6 +60,8 @@ export class MedicamentoDetailPage implements OnInit {
   protected readonly formDialogVisible = signal(false);
   protected readonly movDialogVisible = signal(false);
   protected readonly pedidoDialogVisible = signal(false);
+  protected readonly movPageSize = signal(10);
+  protected readonly pedidosPageSize = signal(10);
 
   protected readonly canViewAuditoria = computed((): boolean =>
     this.authService.hasAnyRole(['GERENTE_ESTOQUE']),
@@ -75,6 +91,48 @@ export class MedicamentoDetailPage implements OnInit {
 
     return this.pedidosService.pedidos().filter((pedido) => pedido.medicamento_id === medId);
   });
+
+  protected readonly movPage = linkedSignal<
+    { id: string | undefined; size: number; total: number },
+    number
+  >({
+    source: () => ({
+      id: this.id(),
+      size: this.movPageSize(),
+      total: this.movimentacoesDoItem().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+      if (previous.source.id !== src.id || previous.source.size !== src.size) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedMovimentacoes = computed(() =>
+    paginateItems(this.movimentacoesDoItem(), this.movPage(), this.movPageSize()),
+  );
+
+  protected readonly pedidosPage = linkedSignal<
+    { id: string | undefined; size: number; total: number },
+    number
+  >({
+    source: () => ({
+      id: this.id(),
+      size: this.pedidosPageSize(),
+      total: this.pedidosDoItem().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+      if (previous.source.id !== src.id || previous.source.size !== src.size) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedPedidos = computed(() =>
+    paginateItems(this.pedidosDoItem(), this.pedidosPage(), this.pedidosPageSize()),
+  );
 
   protected readonly deficitParaMinimo = computed(() => {
     const med = this.medicamento();
