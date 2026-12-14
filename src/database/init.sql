@@ -1544,26 +1544,173 @@ CREATE POLICY anamneses_update_medico ON public.anamneses
   WITH CHECK (public.current_app_role() = 'MEDICO');
 
 -- ============================================================================
--- 6. SEED INICIAL: 4 USUÁRIOS (1 POR ROLE) + DADOS DEMONSTRATIVOS
+-- 6. RESET DE DEMONSTRAÇÃO + SEED COMPLETO (100% REEXECUTÁVEL)
 -- Senha padrão para todos os usuários de teste: Clinica@2026
 -- ============================================================================
 
+-- Funções temporárias (somem automaticamente ao encerrar a sessão) para gerar
+-- datas úteis válidas em America/Sao_Paulo sem poluir o schema public.
+CREATE OR REPLACE FUNCTION pg_temp.shift_business_days(p_base DATE, p_offset INTEGER)
+RETURNS DATE
+LANGUAGE plpgsql
+AS $$
+DECLARE
+  v_cur DATE := p_base;
+  v_step INTEGER := CASE WHEN p_offset >= 0 THEN 1 ELSE -1 END;
+  v_rem INTEGER := ABS(p_offset);
+BEGIN
+  -- Garante ponto de partida em dia útil (sábado/domingo avança para segunda)
+  WHILE EXTRACT(ISODOW FROM v_cur) IN (6, 7) LOOP
+    v_cur := v_cur + 1;
+  END LOOP;
+
+  WHILE v_rem > 0 LOOP
+    v_cur := v_cur + v_step;
+    IF EXTRACT(ISODOW FROM v_cur) NOT IN (6, 7) THEN
+      v_rem := v_rem - 1;
+    END IF;
+  END LOOP;
+
+  RETURN v_cur;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION pg_temp.sp_ts(p_date DATE, p_time TIME)
+RETURNS TIMESTAMPTZ
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT (p_date + p_time) AT TIME ZONE 'America/Sao_Paulo';
+$$;
+
 DO $$
 DECLARE
-v_rec_id UUID := '11111111-1111-1111-1111-111111111111';
-  v_med_id UUID := '22222222-2222-2222-2222-222222222222';
-  v_est_id UUID := '33333333-3333-3333-3333-333333333333';
-  v_pac_id UUID := '44444444-4444-4444-4444-444444444444';
+  -- Equipe fixa (preserva UUIDs e credenciais do preenchimento rápido no Login)
+  v_rec_id  UUID := '11111111-1111-1111-1111-111111111111';
+  v_med1_id UUID := '22222222-2222-2222-2222-222222222222';
+  v_est_id  UUID := '33333333-3333-3333-3333-333333333333';
   v_med2_id UUID := '55555555-5555-5555-5555-555555555555';
+  v_med3_id UUID := '66666666-6666-6666-6666-666666666666';
+
+  -- Pacientes (v_pac1_id = conta principal de demonstração paciente@medicore.com)
+  v_pac1_id UUID := '44444444-4444-4444-4444-444444444444';
+  v_pac2_id UUID := '44444444-4444-4444-4444-444444444442';
+  v_pac3_id UUID := '44444444-4444-4444-4444-444444444443';
+  v_pac4_id UUID := '44444444-4444-4444-4444-444444444445';
+  v_pac5_id UUID := '44444444-4444-4444-4444-444444444446';
+
+  -- Medicamentos
+  v_m01 UUID := 'aaaaaaaa-0001-0001-0001-000000000001';
+  v_m02 UUID := 'aaaaaaaa-0001-0001-0001-000000000002';
+  v_m03 UUID := 'aaaaaaaa-0001-0001-0001-000000000003';
+  v_m04 UUID := 'aaaaaaaa-0001-0001-0001-000000000004';
+  v_m05 UUID := 'aaaaaaaa-0001-0001-0001-000000000005';
+  v_m06 UUID := 'aaaaaaaa-0001-0001-0001-000000000006';
+  v_m07 UUID := 'aaaaaaaa-0001-0001-0001-000000000007';
+  v_m08 UUID := 'aaaaaaaa-0001-0001-0001-000000000008';
+  v_m09 UUID := 'aaaaaaaa-0001-0001-0001-000000000009';
+  v_m10 UUID := 'aaaaaaaa-0001-0001-0001-000000000010';
+  v_m11 UUID := 'aaaaaaaa-0001-0001-0001-000000000011';
+  v_m12 UUID := 'aaaaaaaa-0001-0001-0001-000000000012';
+  v_m13 UUID := 'aaaaaaaa-0001-0001-0001-000000000013';
+  v_m14 UUID := 'aaaaaaaa-0001-0001-0001-000000000014';
+
+  -- Agendamentos
+  v_ag01 UUID := 'cccccccc-0001-0001-0001-000000000001';
+  v_ag02 UUID := 'cccccccc-0001-0001-0001-000000000002';
+  v_ag03 UUID := 'cccccccc-0001-0001-0001-000000000003';
+  v_ag04 UUID := 'cccccccc-0001-0001-0001-000000000004';
+  v_ag05 UUID := 'cccccccc-0001-0001-0001-000000000005';
+  v_ag06 UUID := 'cccccccc-0001-0001-0001-000000000006';
+  v_ag07 UUID := 'cccccccc-0001-0001-0001-000000000007';
+  v_ag08 UUID := 'cccccccc-0001-0001-0001-000000000008';
+  v_ag09 UUID := 'cccccccc-0001-0001-0001-000000000009';
+  v_ag10 UUID := 'cccccccc-0001-0001-0001-000000000010';
+  v_ag11 UUID := 'cccccccc-0001-0001-0001-000000000011';
+  v_ag12 UUID := 'cccccccc-0001-0001-0001-000000000012';
+  v_ag13 UUID := 'cccccccc-0001-0001-0001-000000000013';
+  v_ag14 UUID := 'cccccccc-0001-0001-0001-000000000014';
+  v_ag15 UUID := 'cccccccc-0001-0001-0001-000000000015';
+  v_ag16 UUID := 'cccccccc-0001-0001-0001-000000000016';
+  v_ag17 UUID := 'cccccccc-0001-0001-0001-000000000017';
+  v_ag18 UUID := 'cccccccc-0001-0001-0001-000000000018';
+  v_ag19 UUID := 'cccccccc-0001-0001-0001-000000000019';
+  v_ag20 UUID := 'cccccccc-0001-0001-0001-000000000020';
+  v_ag21 UUID := 'cccccccc-0001-0001-0001-000000000021';
+  v_ag22 UUID := 'cccccccc-0001-0001-0001-000000000022';
+  v_ag23 UUID := 'cccccccc-0001-0001-0001-000000000023';
+
+  -- Consultas
+  v_co01 UUID := 'dddddddd-0001-0001-0001-000000000001';
+  v_co02 UUID := 'dddddddd-0001-0001-0001-000000000002';
+  v_co03 UUID := 'dddddddd-0001-0001-0001-000000000003';
+  v_co04 UUID := 'dddddddd-0001-0001-0001-000000000004';
+  v_co05 UUID := 'dddddddd-0001-0001-0001-000000000005';
+  v_co06 UUID := 'dddddddd-0001-0001-0001-000000000006';
+  v_co07 UUID := 'dddddddd-0001-0001-0001-000000000007';
+  v_co08 UUID := 'dddddddd-0001-0001-0001-000000000008';
+  v_co09 UUID := 'dddddddd-0001-0001-0001-000000000009';
+  v_co10 UUID := 'dddddddd-0001-0001-0001-000000000010';
+
+  -- Receituários
+  v_rx01 UUID := 'eeeeeeee-0001-0001-0001-000000000001';
+  v_rx02 UUID := 'eeeeeeee-0001-0001-0001-000000000002';
+  v_rx03 UUID := 'eeeeeeee-0001-0001-0001-000000000003';
+  v_rx04 UUID := 'eeeeeeee-0001-0001-0001-000000000004';
+  v_rx05 UUID := 'eeeeeeee-0001-0001-0001-000000000005';
+  v_rx06 UUID := 'eeeeeeee-0001-0001-0001-000000000006';
+  v_rx07 UUID := 'eeeeeeee-0001-0001-0001-000000000007';
+
   v_pw_hash TEXT := crypt('Clinica@2026', gen_salt('bf'));
+
+  -- Calendário útil dinâmico (America/Sao_Paulo)
+  v_hoje_sp  DATE := (NOW() AT TIME ZONE 'America/Sao_Paulo')::date;
+  v_dia_base DATE := pg_temp.shift_business_days(v_hoje_sp, 0);
+  v_d1       DATE := pg_temp.shift_business_days(v_dia_base, 1);
+  v_d2       DATE := pg_temp.shift_business_days(v_dia_base, 2);
+  v_d3       DATE := pg_temp.shift_business_days(v_dia_base, 3);
+
+  v_p1       DATE := pg_temp.shift_business_days(v_dia_base, -1);
+  v_p2       DATE := pg_temp.shift_business_days(v_dia_base, -2);
+  v_p3       DATE := pg_temp.shift_business_days(v_dia_base, -3);
+  v_p4       DATE := pg_temp.shift_business_days(v_dia_base, -4);
+  v_p5       DATE := pg_temp.shift_business_days(v_dia_base, -5);
+  v_p6       DATE := pg_temp.shift_business_days(v_dia_base, -6);
+  v_p12      DATE := pg_temp.shift_business_days(v_dia_base, -12);
+  v_p15      DATE := pg_temp.shift_business_days(v_dia_base, -15);
+  v_p22      DATE := pg_temp.shift_business_days(v_dia_base, -22);
+  v_p35      DATE := pg_temp.shift_business_days(v_dia_base, -35);
 BEGIN
-  -- Inserção segura em auth.users
-INSERT INTO auth.users (
-  instance_id, id, aud, role, email, encrypted_password,
-  email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
-  created_at, updated_at, confirmation_token, recovery_token,
-  email_change_token_new, email_change
-) VALUES
+  -- --------------------------------------------------------------------------
+  -- 6.1 LIMPEZA TOTAL DOS DADOS DE DOMÍNIO E USUÁRIOS EXTRAS DE TESTE
+  -- --------------------------------------------------------------------------
+  TRUNCATE TABLE
+    public.receituario_itens,
+    public.receituarios,
+    public.consultas,
+    public.agendamentos,
+    public.anamneses,
+    public.estoque_movimentacoes,
+    public.pedidos_estoque,
+    public.medicamentos
+  RESTART IDENTITY CASCADE;
+
+  DELETE FROM auth.users
+  WHERE (id IN (SELECT id FROM public.perfis) OR email LIKE '%@medicore.com')
+    AND id NOT IN (
+      v_rec_id, v_med1_id, v_est_id, v_med2_id, v_med3_id,
+      v_pac1_id, v_pac2_id, v_pac3_id, v_pac4_id, v_pac5_id
+    );
+
+  -- --------------------------------------------------------------------------
+  -- 6.2 USUÁRIOS (auth.users + auth.identities + public.perfis)
+  -- --------------------------------------------------------------------------
+  INSERT INTO auth.users (
+    instance_id, id, aud, role, email, encrypted_password,
+    email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+    created_at, updated_at, confirmation_token, recovery_token,
+    email_change_token_new, email_change
+  ) VALUES
     (
       '00000000-0000-0000-0000-000000000000', v_rec_id, 'authenticated', 'authenticated',
       'recepcao@medicore.com', v_pw_hash, NOW(),
@@ -1572,7 +1719,7 @@ INSERT INTO auth.users (
       NOW(), NOW(), '', '', '', ''
     ),
     (
-      '00000000-0000-0000-0000-000000000000', v_med_id, 'authenticated', 'authenticated',
+      '00000000-0000-0000-0000-000000000000', v_med1_id, 'authenticated', 'authenticated',
       'medico@medicore.com', v_pw_hash, NOW(),
       '{"provider":"email","providers":["email"]}',
       '{"full_name":"Dr. Henrique Vasconcelos","role":"MEDICO","document":"CRM-SP 148.920"}',
@@ -1586,216 +1733,433 @@ INSERT INTO auth.users (
       NOW(), NOW(), '', '', '', ''
     ),
     (
-      '00000000-0000-0000-0000-000000000000', v_pac_id, 'authenticated', 'authenticated',
-      'paciente@medicore.com', v_pw_hash, NOW(),
-      '{"provider":"email","providers":["email"]}',
-      '{"full_name":"Lucas Mendes","role":"PACIENTE","document":"***.482.910-**"}',
-      NOW(), NOW(), '', '', '', ''
-    ),
-    (
       '00000000-0000-0000-0000-000000000000', v_med2_id, 'authenticated', 'authenticated',
       'dra.beatriz@medicore.com', v_pw_hash, NOW(),
       '{"provider":"email","providers":["email"]}',
       '{"full_name":"Dra. Beatriz Alencar","role":"MEDICO","document":"CRM-SP 192.410"}',
       NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_med3_id, 'authenticated', 'authenticated',
+      'dr.rafael@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"Dr. Rafael Monteiro","role":"MEDICO","document":"CRM-SP 215.304"}',
+      NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_pac1_id, 'authenticated', 'authenticated',
+      'paciente@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"Lucas Mendes","role":"PACIENTE","document":"529.982.247-25"}',
+      NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_pac2_id, 'authenticated', 'authenticated',
+      'mariana.costa@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"Mariana Costa Silva","role":"PACIENTE","document":"153.509.460-56"}',
+      NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_pac3_id, 'authenticated', 'authenticated',
+      'carlos.pereira@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"Carlos Eduardo Pereira","role":"PACIENTE","document":"390.533.447-05"}',
+      NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_pac4_id, 'authenticated', 'authenticated',
+      'fernanda.rocha@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"Fernanda Oliveira Rocha","role":"PACIENTE","document":"714.287.938-60"}',
+      NOW(), NOW(), '', '', '', ''
+    ),
+    (
+      '00000000-0000-0000-0000-000000000000', v_pac5_id, 'authenticated', 'authenticated',
+      'joao.almeida@medicore.com', v_pw_hash, NOW(),
+      '{"provider":"email","providers":["email"]}',
+      '{"full_name":"João Pedro Almeida","role":"PACIENTE","document":"846.219.530-60"}',
+      NOW(), NOW(), '', '', '', ''
     )
-  ON CONFLICT (id) DO NOTHING;
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    encrypted_password = EXCLUDED.encrypted_password,
+    raw_user_meta_data = EXCLUDED.raw_user_meta_data,
+    updated_at = NOW();
 
--- Inserção em auth.identities (obrigatório para login por e-mail/senha no GoTrue)
-INSERT INTO auth.identities (
-  id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
-)
-SELECT
-  u.id,
-  u.id,
-  jsonb_build_object('sub', u.id::text, 'email', u.email),
-  'email',
-  u.id::text,
-  NOW(),
-  NOW(),
-  NOW()
-FROM auth.users u
-WHERE u.id IN (v_rec_id, v_med_id, v_est_id, v_pac_id, v_med2_id)
+  INSERT INTO auth.identities (
+    id, user_id, identity_data, provider, provider_id, last_sign_in_at, created_at, updated_at
+  )
+  SELECT
+    u.id,
+    u.id,
+    jsonb_build_object('sub', u.id::text, 'email', u.email),
+    'email',
+    u.id::text,
+    NOW(),
+    NOW(),
+    NOW()
+  FROM auth.users u
+  WHERE u.id IN (
+    v_rec_id, v_med1_id, v_est_id, v_med2_id, v_med3_id,
+    v_pac1_id, v_pac2_id, v_pac3_id, v_pac4_id, v_pac5_id
+  )
   ON CONFLICT (provider, provider_id) DO NOTHING;
 
--- Espelhamento em public.perfis
-INSERT INTO public.perfis (id, email, nome_completo, role, documento, especialidade, telefone)
-VALUES
-  (v_rec_id, 'recepcao@medicore.com', 'Camila Andrade', 'RECEPCIONISTA', 'MAT-1042', NULL, '(11) 98811-2233'),
-  (v_med_id, 'medico@medicore.com', 'Dr. Henrique Vasconcelos', 'MEDICO', 'CRM-SP 148.920', 'Clínica Geral / Cardiologia', '(11) 97744-5566'),
-  (v_est_id, 'estoque@medicore.com', 'Roberto Nogueira', 'GERENTE_ESTOQUE', 'MAT-2088', NULL, '(11) 96633-4455'),
-  (v_pac_id, 'paciente@medicore.com', 'Lucas Mendes', 'PACIENTE', '***.482.910-**', NULL, '(11) 99123-4567'),
-  (v_med2_id, 'dra.beatriz@medicore.com', 'Dra. Beatriz Alencar', 'MEDICO', 'CRM-SP 192.410', 'Dermatologia', '(11) 99555-1212')
-  ON CONFLICT (id) DO NOTHING;
-END $$;
+  INSERT INTO public.perfis (
+    id, email, nome_completo, role, documento, especialidade, telefone, data_nascimento, ativo, criado_em
+  ) VALUES
+    (v_rec_id,  'recepcao@medicore.com',       'Camila Andrade',           'RECEPCIONISTA',   'MAT-1042',       NULL,                          '(11) 98811-2233', DATE '1991-04-12', TRUE, NOW() - INTERVAL '180 days'),
+    (v_med1_id, 'medico@medicore.com',         'Dr. Henrique Vasconcelos', 'MEDICO',          'CRM-SP 148.920', 'Clínica Geral / Cardiologia', '(11) 97744-5566', DATE '1982-08-21', TRUE, NOW() - INTERVAL '180 days'),
+    (v_est_id,  'estoque@medicore.com',        'Roberto Nogueira',         'GERENTE_ESTOQUE', 'MAT-2088',       NULL,                          '(11) 96633-4455', DATE '1986-01-30', TRUE, NOW() - INTERVAL '180 days'),
+    (v_med2_id, 'dra.beatriz@medicore.com',    'Dra. Beatriz Alencar',     'MEDICO',          'CRM-SP 192.410', 'Dermatologia',                '(11) 99555-1212', DATE '1987-10-15', TRUE, NOW() - INTERVAL '120 days'),
+    (v_med3_id, 'dr.rafael@medicore.com',      'Dr. Rafael Monteiro',      'MEDICO',          'CRM-SP 215.304', 'Ortopedia e Traumatologia',   '(11) 99444-3434', DATE '1984-06-09', TRUE, NOW() - INTERVAL '90 days'),
+    (v_pac1_id, 'paciente@medicore.com',       'Lucas Mendes',             'PACIENTE',        '529.982.247-25', NULL,                          '(11) 99123-4567', DATE '1994-05-18', TRUE, NOW() - INTERVAL '60 days'),
+    (v_pac2_id, 'mariana.costa@medicore.com',  'Mariana Costa Silva',      'PACIENTE',        '153.509.460-56', NULL,                          '(11) 99234-5678', DATE '1988-09-23', TRUE, NOW() - INTERVAL '25 days'),
+    (v_pac3_id, 'carlos.pereira@medicore.com', 'Carlos Eduardo Pereira',   'PACIENTE',        '390.533.447-05', NULL,                          '(11) 99345-6789', DATE '1971-03-11', TRUE, NOW() - INTERVAL '14 days'),
+    (v_pac4_id, 'fernanda.rocha@medicore.com', 'Fernanda Oliveira Rocha',  'PACIENTE',        '714.287.938-60', NULL,                          '(11) 99456-7890', DATE '1999-11-04', TRUE, NOW() - INTERVAL '4 days'),
+    (v_pac5_id, 'joao.almeida@medicore.com',   'João Pedro Almeida',       'PACIENTE',        '846.219.530-60', NULL,                          '(11) 99567-8901', DATE '1963-07-29', TRUE, NOW() - INTERVAL '2 days')
+  ON CONFLICT (id) DO UPDATE SET
+    email = EXCLUDED.email,
+    nome_completo = EXCLUDED.nome_completo,
+    role = EXCLUDED.role,
+    documento = EXCLUDED.documento,
+    especialidade = EXCLUDED.especialidade,
+    telefone = EXCLUDED.telefone,
+    data_nascimento = EXCLUDED.data_nascimento,
+    ativo = EXCLUDED.ativo,
+    criado_em = EXCLUDED.criado_em,
+    atualizado_em = NOW();
 
--- Seed de Medicamentos (inclui itens < 50 para testar status REPOSICAO e 1 descontinuado)
-INSERT INTO public.medicamentos (id, codigo_sku, nome, principio_ativo, unidade_medida, quantidade_atual, ativo)
-VALUES
-  ('aaaaaaaa-0001-0001-0001-000000000001', 'MED-001', 'Amoxicilina 500mg', 'Amoxicilina Tri-hidratada', 'Caixa c/ 21 caps', 32, TRUE),
-  ('aaaaaaaa-0001-0001-0001-000000000002', 'MED-002', 'Dipirona Monoidratada 1g', 'Dipirona Sódica', 'Caixa c/ 10 comp', 140, TRUE),
-  ('aaaaaaaa-0001-0001-0001-000000000003', 'MED-003', 'Losartana Potássica 50mg', 'Losartana Potássica', 'Caixa c/ 30 comp', 18, TRUE),
-  ('aaaaaaaa-0001-0001-0001-000000000004', 'MED-004', 'Omeprazol 20mg', 'Omeprazol', 'Frasco c/ 28 caps', 85, TRUE),
-  ('aaaaaaaa-0001-0001-0001-000000000005', 'MED-005', 'Nimesulida 100mg (Descontinuado)', 'Nimesulida', 'Caixa c/ 12 comp', 0, FALSE)
-  ON CONFLICT (codigo_sku) DO NOTHING;
+  -- --------------------------------------------------------------------------
+  -- 6.3 CATÁLOGO DE MEDICAMENTOS (14 itens: NORMAL, REPOSICAO e Descontinuado)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.medicamentos (
+    id, codigo_sku, nome, principio_ativo, unidade_medida, quantidade_atual, estoque_minimo, ativo
+  ) VALUES
+    (v_m01, 'MED-001', 'Amoxicilina 500mg',                 'Amoxicilina Tri-hidratada', 'Caixa c/ 21 caps',  32, 50, TRUE),
+    (v_m02, 'MED-002', 'Dipirona Monoidratada 1g',          'Dipirona Sódica',           'Caixa c/ 10 comp', 140, 50, TRUE),
+    (v_m03, 'MED-003', 'Losartana Potássica 50mg',          'Losartana Potássica',       'Caixa c/ 30 comp',  18, 50, TRUE),
+    (v_m04, 'MED-004', 'Omeprazol 20mg',                    'Omeprazol',                 'Frasco c/ 28 caps', 85, 50, TRUE),
+    (v_m05, 'MED-005', 'Nimesulida 100mg (Descontinuado)',  'Nimesulida',                'Caixa c/ 12 comp',   0, 50, FALSE),
+    (v_m06, 'MED-006', 'Azitromicina 500mg',                'Azitromicina Di-hidratada', 'Caixa c/ 5 comp',   24, 40, TRUE),
+    (v_m07, 'MED-007', 'Paracetamol 750mg',                 'Paracetamol',               'Caixa c/ 20 comp', 180, 60, TRUE),
+    (v_m08, 'MED-008', 'Ibuprofeno 600mg',                  'Ibuprofeno',                'Caixa c/ 20 comp',  42, 50, TRUE),
+    (v_m09, 'MED-009', 'Cloridrato de Metformina 850mg',    'Metformina',                'Caixa c/ 30 comp', 110, 50, TRUE),
+    (v_m10, 'MED-010', 'Sinvastatina 20mg',                 'Sinvastatina',              'Caixa c/ 30 comp',  64, 40, TRUE),
+    (v_m11, 'MED-011', 'Loratadina 10mg',                   'Loratadina',                'Caixa c/ 12 comp',  15, 40, TRUE),
+    (v_m12, 'MED-012', 'Prednisona 20mg',                   'Prednisona',                'Caixa c/ 20 comp',  58, 30, TRUE),
+    (v_m13, 'MED-013', 'Cetoconazol Creme 20mg/g',          'Cetoconazol',               'Bisnaga 30g',       28, 30, TRUE),
+    (v_m14, 'MED-014', 'Ciclobenzaprina 10mg',              'Cloridrato de Ciclobenzaprina', 'Caixa c/ 15 comp', 72, 40, TRUE);
 
--- Seed de Auditoria de Estoque
-INSERT INTO public.estoque_movimentacoes (
-  id, medicamento_id, tipo, quantidade_anterior, quantidade_movimentada, quantidade_posterior,
-  gerente_responsavel_id, medico_solicitante_id, observacao
-) VALUES (
-           'bbbbbbbb-0001-0001-0001-000000000001',
-           'aaaaaaaa-0001-0001-0001-000000000001',
-           'SAIDA',
-           50,
-           18,
-           32,
-           '33333333-3333-3333-3333-333333333333',
-           '22222222-2222-2222-2222-222222222222',
-           'Dispensação ambulatorial - estoque entrou em alerta de reposição (< 50)'
-         ) ON CONFLICT (id) DO NOTHING;
+  -- --------------------------------------------------------------------------
+  -- 6.4 PEDIDOS DE COMPRA / REESTOQUE (7 pedidos cobrindo os 4 status)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.pedidos_estoque (
+    id, medicamento_id, quantidade_solicitada, status, medico_solicitante_id, gerente_responsavel_id, justificativa, criado_em, atualizado_em
+  ) VALUES
+    ('ab000001-0001-0001-0001-000000000001', v_m03,  80, 'PENDENTE',  v_med1_id, NULL,     'Estoque crítico de anti-hipertensivo para retorno cardiológico.', NOW() - INTERVAL '2 days',  NOW() - INTERVAL '2 days'),
+    ('ab000001-0001-0001-0001-000000000002', v_m13,  40, 'PENDENTE',  v_med2_id, NULL,     'Alta demanda ambulatorial na agenda de dermatologia.',           NOW() - INTERVAL '1 day',   NOW() - INTERVAL '1 day'),
+    ('ab000001-0001-0001-0001-000000000003', v_m11,  60, 'PENDENTE',  NULL,      v_est_id, 'Reposição preventiva — saldo abaixo de 50% do mínimo.',          NOW() - INTERVAL '12 hours', NOW() - INTERVAL '12 hours'),
+    ('ab000001-0001-0001-0001-000000000004', v_m01, 100, 'APROVADO',  v_med1_id, v_est_id, 'Pedido aprovado junto ao fornecedor — aguardando entrega.',      NOW() - INTERVAL '4 days',  NOW() - INTERVAL '2 days'),
+    ('ab000001-0001-0001-0001-000000000005', v_m06,  50, 'APROVADO',  NULL,      v_est_id, 'Reposição de antibiótico para demanda respiratória.',            NOW() - INTERVAL '3 days',  NOW() - INTERVAL '1 day'),
+    ('ab000001-0001-0001-0001-000000000006', v_m14,  50, 'RECEBIDO',  v_med3_id, v_est_id, 'Solicitação da ortopedia recebida e conferida no lote #4821.',   NOW() - INTERVAL '6 days',  NOW() - INTERVAL '1 day'),
+    ('ab000001-0001-0001-0001-000000000007', v_m08,  30, 'CANCELADO', v_med1_id, v_est_id, 'Cancelado — solicitação consolidada em compra trimestral.',       NOW() - INTERVAL '9 days',  NOW() - INTERVAL '7 days');
 
--- Seed de Consultas Passadas e Receituários (1 Válido + 1 Vencido para teste de bloqueio)
-INSERT INTO public.agendamentos (
-  id, paciente_id, medico_id, data_hora_inicio, data_hora_fim, status, observacoes
-) VALUES
+  -- --------------------------------------------------------------------------
+  -- 6.5 AUDITORIA DE ESTOQUE (19 movimentações em 26 dias — relatórios ricos)
+  -- Saldos finais coerentes com quantidade_atual da tabela medicamentos.
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.estoque_movimentacoes (
+    id, medicamento_id, tipo, quantidade_anterior, quantidade_movimentada, quantidade_posterior,
+    gerente_responsavel_id, medico_solicitante_id, observacao, criado_em
+  ) VALUES
+    ('bbbbbbbb-0001-0001-0001-000000000001', v_m01, 'ENTRADA',   0, 60,  60, v_est_id, NULL,      'Entrada mensal de estoque — NF #10492',                               NOW() - INTERVAL '26 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000002', v_m02, 'ENTRADA',  80, 80, 160, v_est_id, NULL,      'Reposição programada de analgésicos — NF #10510',                     NOW() - INTERVAL '25 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000003', v_m03, 'ENTRADA',  20, 50,  70, v_est_id, NULL,      'Recebimento de compra mensal — lote 26A',                             NOW() - INTERVAL '21 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000004', v_m04, 'ENTRADA',  45, 50,  95, v_est_id, NULL,      'Reposição distribuidora FarmaSul — NF #10588',                        NOW() - INTERVAL '18 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000005', v_m06, 'SAIDA',    54, 30,  24, v_est_id, v_med1_id, 'Dispensação ambulatorial — pico de quadros respiratórios',            NOW() - INTERVAL '16 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000006', v_m01, 'SAIDA',    60, 10,  50, v_est_id, v_med1_id, 'Dispensação ambulatorial — clínica geral',                            NOW() - INTERVAL '14 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000007', v_m07, 'ENTRADA', 100, 80, 180, v_est_id, NULL,      'Compra de lote promocional — validade 24 meses',                      NOW() - INTERVAL '12 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000008', v_m03, 'SAIDA',    70, 32,  38, v_est_id, v_med1_id, 'Dispensação para pacientes em acompanhamento cardiológico',           NOW() - INTERVAL '11 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000009', v_m09, 'AJUSTE',  104,  6, 110, v_est_id, NULL,      'Inventário rotativo — 6 caixas localizadas na prateleira B2',         NOW() - INTERVAL '10 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000010', v_m02, 'SAIDA',   160, 15, 145, v_est_id, v_med1_id, 'Dispensação pronto-atendimento ambulatorial',                         NOW() - INTERVAL '9 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000011', v_m08, 'SAIDA',    70, 28,  42, v_est_id, v_med3_id, 'Dispensação pós-consulta ortopédica — saldo entrou em reposição',     NOW() - INTERVAL '8 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000012', v_m12, 'AJUSTE',   58,  0,  58, v_est_id, NULL,      'Conferência cíclica de corticoides — saldo íntegro sem divergência',  NOW() - INTERVAL '7 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000013', v_m04, 'SAIDA',    95, 10,  85, v_est_id, v_med1_id, 'Dispensação ambulatorial — gastroenterologia/clínica',                NOW() - INTERVAL '6 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000014', v_m11, 'SAIDA',    45, 30,  15, v_est_id, v_med2_id, 'Dispensação dermatologia — crises alérgicas sazonais',                NOW() - INTERVAL '5 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000015', v_m01, 'SAIDA',    50, 18,  32, v_est_id, v_med1_id, 'Dispensação ambulatorial — estoque entrou em alerta de reposição',    NOW() - INTERVAL '4 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000016', v_m03, 'SAIDA',    38, 20,  18, v_est_id, v_med1_id, 'Dispensação cardiologia — alerta crítico (< 50)',                     NOW() - INTERVAL '3 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000017', v_m13, 'SAIDA',    46, 18,  28, v_est_id, v_med2_id, 'Dispensação ambulatorial — dermatologia',                             NOW() - INTERVAL '3 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000018', v_m02, 'AJUSTE',  145,  5, 140, v_est_id, NULL,      'Inventário mensal — baixa de 5 caixas com embalagem avariada',        NOW() - INTERVAL '2 days'),
+    ('bbbbbbbb-0001-0001-0001-000000000019', v_m14, 'ENTRADA',  22, 50,  72, v_est_id, v_med3_id, 'Recebimento do pedido #ab000001',                                     NOW() - INTERVAL '1 day');
+
+  -- --------------------------------------------------------------------------
+  -- 6.6 ANAMNESES (4 fichas vivas preenchidas + 1 paciente sem anamnese)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.anamneses (
+    paciente_id, tipo_sanguineo, alergias, condicoes_cronicas, medicacoes_uso_continuo,
+    cirurgias_previas, historico_familiar, observacoes_gerais, atualizado_por_id
+  ) VALUES
     (
-      'cccccccc-0001-0001-0001-000000000001',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      NOW() - INTERVAL '45 days',
-      NOW() - INTERVAL '45 days' + INTERVAL '30 minutes',
-      'CONCLUIDO',
-      'Consulta de rotina cardiológica'
+      v_pac1_id, 'O+',
+      'Dipirona sódica (urticária leve)',
+      'Hipertensão arterial estágio 1 controlada',
+      'Losartana Potássica 50mg — 1x ao dia pela manhã',
+      'Apendicectomia (2016), sem intercorrências',
+      'Pai hipertenso; mãe com hipotireoidismo',
+      'Pratica caminhada 3x por semana. Nega tabagismo.',
+      v_med1_id
     ),
     (
-      'cccccccc-0001-0001-0001-000000000002',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      NOW() - INTERVAL '3 days',
-      NOW() - INTERVAL '3 days' + INTERVAL '30 minutes',
-      'CONCLUIDO',
-      'Retorno e avaliação de exames'
-    )
-  ON CONFLICT (id) DO NOTHING;
-
-INSERT INTO public.consultas (
-  id, agendamento_id, paciente_id, medico_id, queixa_evolucao, diagnostico, cid_codigo, conduta_orientacoes, iniciada_em, finalizada_em
-) VALUES
+      v_pac2_id, 'A+',
+      'Penicilina e Amoxicilina (edema labial — EVITAR beta-lactâmicos)',
+      'Rinite alérgica persistente leve',
+      'Loratadina 10mg sob demanda em crises',
+      'Cesariana (2020), boa cicatrização',
+      'Mãe com asma brônquica',
+      'Acompanhamento periódico de sintomas respiratórios sazonais.',
+      v_med1_id
+    ),
     (
-      'dddddddd-0001-0001-0001-000000000001',
-      'cccccccc-0001-0001-0001-000000000001',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      'Cefaleia e pressão arterial limítrofe',
-      'Hipertensão arterial essencial leve',
+      v_pac3_id, 'B+',
+      NULL,
+      'Diabetes Mellitus tipo 2 e dislipidemia',
+      'Metformina 850mg (2x/dia) e Sinvastatina 20mg (noite)',
+      'Colecistectomia videolaparoscópica (2019)',
+      'Pai com histórico de IAM aos 64 anos',
+      'Em reeducação alimentar com nutricionista.',
+      v_med1_id
+    ),
+    (
+      v_pac5_id, 'AB-',
+      'Contraste iodado e anti-inflamatórios não esteroidais (AINEs)',
+      'Osteoartrose de joelho direito e gastrite crônica',
+      'Omeprazol 20mg em jejum',
+      'Artroscopia de joelho direito (2022)',
+      'Irmã com hipertensão arterial',
+      'Realiza fisioterapia motora 2x por semana.',
+      v_med3_id
+    );
+  -- Nota: v_pac4_id (Fernanda) fica intencionalmente sem anamnese para testes de cadastro inicial.
+
+  -- --------------------------------------------------------------------------
+  -- 6.7 AGENDAMENTOS (23 registros em dias úteis: histórico, dia base e semana)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.agendamentos (
+    id, paciente_id, medico_id, data_hora_inicio, data_hora_fim, status,
+    classificacao_triagem, notas_triagem, motivo_alteracao, horario_sugerido_paciente,
+    cobrar_taxa_cancelamento, observacoes, atualizado_por_id
+  ) VALUES
+    -- HISTÓRICO CONCLUÍDO (base para consultas com/sem receituário e todos os status de receita)
+    (v_ag01, v_pac1_id, v_med1_id, pg_temp.sp_ts(v_p35, TIME '09:00'), pg_temp.sp_ts(v_p35, TIME '09:30'), 'CONCLUIDO', 'POUCO_URGENTE', 'PA 140x90 mmHg na triagem', NULL, NULL, FALSE, 'Consulta cardiológica de rotina', v_med1_id),
+    (v_ag02, v_pac1_id, v_med1_id, pg_temp.sp_ts(v_p22, TIME '10:30'), pg_temp.sp_ts(v_p22, TIME '11:00'), 'CONCLUIDO', 'NAO_URGENTE',   'Retorno para ajuste de medicação', NULL, NULL, FALSE, 'Avaliação de exames laboratoriais', v_med1_id),
+    (v_ag03, v_pac1_id, v_med2_id, pg_temp.sp_ts(v_p12, TIME '14:00'), pg_temp.sp_ts(v_p12, TIME '14:30'), 'CONCLUIDO', 'NAO_URGENTE',   'Lesões descamativas em antebraço', NULL, NULL, FALSE, 'Avaliação dermatológica', v_med2_id),
+    (v_ag04, v_pac1_id, v_med1_id, pg_temp.sp_ts(v_p5,  TIME '08:30'), pg_temp.sp_ts(v_p5,  TIME '09:00'), 'CONCLUIDO', 'POUCO_URGENTE', 'Queixa de queimação epigástrica', NULL, NULL, FALSE, 'Consulta clínica geral', v_med1_id),
+    (v_ag05, v_pac1_id, v_med1_id, pg_temp.sp_ts(v_p2,  TIME '09:00'), pg_temp.sp_ts(v_p2,  TIME '09:30'), 'CONCLUIDO', 'URGENTE',       'Febre 38,1°C e odinofagia há 2 dias', NULL, NULL, FALSE, 'Atendimento agudo — dor de garganta', v_med1_id),
+    (v_ag06, v_pac1_id, v_med3_id, pg_temp.sp_ts(v_p1,  TIME '10:00'), pg_temp.sp_ts(v_p1,  TIME '10:30'), 'CONCLUIDO', 'NAO_URGENTE',   'Dor lombar leve pós-treino', NULL, NULL, FALSE, 'Avaliação postural e orientações (sem receita)', v_med3_id),
+    (v_ag07, v_pac2_id, v_med1_id, pg_temp.sp_ts(v_p15, TIME '15:00'), pg_temp.sp_ts(v_p15, TIME '15:30'), 'CONCLUIDO', 'POUCO_URGENTE', 'Crise de rinite persistente', NULL, NULL, FALSE, 'Acompanhamento alergológico', v_med1_id),
+    (v_ag08, v_pac3_id, v_med1_id, pg_temp.sp_ts(v_p3,  TIME '11:00'), pg_temp.sp_ts(v_p3,  TIME '11:30'), 'CONCLUIDO', 'NAO_URGENTE',   'Glicemia capilar 118 mg/dL', NULL, NULL, FALSE, 'Controle semestral de diabetes', v_med1_id),
+    (v_ag09, v_pac4_id, v_med2_id, pg_temp.sp_ts(v_p2,  TIME '14:00'), pg_temp.sp_ts(v_p2,  TIME '14:30'), 'CONCLUIDO', 'NAO_URGENTE',   'Avaliação de rotina preventiva', NULL, NULL, FALSE, 'Check-up dermatológico sem prescrição', v_med2_id),
+
+    -- HISTÓRICO DE CANCELAMENTOS E FALTAS (paciente e recepção)
+    (v_ag10, v_pac1_id, v_med2_id, pg_temp.sp_ts(v_p4,  TIME '16:00'), pg_temp.sp_ts(v_p4,  TIME '16:30'), 'CANCELADO',     NULL, NULL, 'Imprevisto profissional — cancelado pelo paciente com antecedência.', NULL, FALSE, 'Retorno dermatológico', v_pac1_id),
+    (v_ag11, v_pac1_id, v_med3_id, pg_temp.sp_ts(v_p6,  TIME '11:00'), pg_temp.sp_ts(v_p6,  TIME '11:30'), 'FALTA_COBRADA', NULL, NULL, 'Desmarcação solicitada com menos de 2h de antecedência.', NULL, TRUE, 'Avaliação ortopédica', v_pac1_id),
+    (v_ag12, v_pac5_id, v_med1_id, pg_temp.sp_ts(v_p1,  TIME '15:00'), pg_temp.sp_ts(v_p1,  TIME '15:30'), 'FALTA_COBRADA', NULL, NULL, 'Paciente não compareceu ao atendimento (tolerância > 15 min).', NULL, TRUE, 'Retorno clínico', v_rec_id),
+
+    -- DIA ÚTIL BASE (Hoje se seg–sex, ou próxima segunda se rodado no fim de semana)
+    (v_ag13, v_pac2_id, v_med1_id, pg_temp.sp_ts(v_dia_base, TIME '09:00'), pg_temp.sp_ts(v_dia_base, TIME '09:30'), 'EM_ATENDIMENTO', 'MUITO_URGENTE', 'Dispneia leve e sibilância — SatO2 96%', NULL, NULL, FALSE, 'Atendimento em curso no consultório', v_med1_id),
+    (v_ag14, v_pac3_id, v_med1_id, pg_temp.sp_ts(v_dia_base, TIME '09:30'), pg_temp.sp_ts(v_dia_base, TIME '10:00'), 'CONFIRMADO',     'URGENTE',       'PA 150x95 mmHg, refere tontura matinal', NULL, NULL, FALSE, 'Check-in realizado — sala de espera', v_rec_id),
+    (v_ag15, v_pac5_id, v_med1_id, pg_temp.sp_ts(v_dia_base, TIME '10:30'), pg_temp.sp_ts(v_dia_base, TIME '11:00'), 'CONFIRMADO',     'POUCO_URGENTE', 'Dor articular crônica em joelho direito', NULL, NULL, FALSE, 'Check-in realizado — traz exames de imagem', v_rec_id),
+    (v_ag16, v_pac4_id, v_med1_id, pg_temp.sp_ts(v_dia_base, TIME '14:00'), pg_temp.sp_ts(v_dia_base, TIME '14:30'), 'AGENDADO',       NULL,            NULL, NULL, NULL, FALSE, 'Primeira consulta clínica — aguardando check-in', v_rec_id),
+    (v_ag17, v_pac4_id, v_med2_id, pg_temp.sp_ts(v_dia_base, TIME '15:00'), pg_temp.sp_ts(v_dia_base, TIME '15:30'), 'CONFIRMADO',     'NAO_URGENTE',   'Revisão de lesões solares', NULL, NULL, FALSE, 'Paciente na recepção', v_rec_id),
+    (v_ag18, v_pac5_id, v_med3_id, pg_temp.sp_ts(v_dia_base, TIME '16:00'), pg_temp.sp_ts(v_dia_base, TIME '16:30'), 'AGENDADO',       NULL,            NULL, NULL, NULL, FALSE, 'Acompanhamento pós-fisioterapia', v_rec_id),
+
+    -- PRÓXIMOS DIAS ÚTEIS DA SEMANA (em aberto, reagendamentos solicitados e cancelamento futuro)
+    (v_ag19, v_pac1_id, v_med1_id, pg_temp.sp_ts(v_d1, TIME '10:00'), pg_temp.sp_ts(v_d1, TIME '10:30'), 'AGENDADO',                 NULL, NULL, NULL, NULL, FALSE, 'Retorno cardiológico agendado pelo Portal do Paciente', v_pac1_id),
+    (v_ag20, v_pac1_id, v_med2_id, pg_temp.sp_ts(v_d1, TIME '14:30'), pg_temp.sp_ts(v_d1, TIME '15:00'), 'REAGENDAMENTO_SOLICITADO', NULL, NULL, 'Reunião de trabalho no horário original; gostaria de remarcar.', pg_temp.sp_ts(v_d2, TIME '15:30'), FALSE, 'Avaliação dermatológica de retorno', v_pac1_id),
+    (v_ag21, v_pac2_id, v_med3_id, pg_temp.sp_ts(v_d2, TIME '09:00'), pg_temp.sp_ts(v_d2, TIME '09:30'), 'REAGENDAMENTO_SOLICITADO', NULL, NULL, 'Conflito de agenda escolar dos filhos.', pg_temp.sp_ts(v_d3, TIME '10:00'), FALSE, 'Consulta ortopédica', v_pac2_id),
+    (v_ag22, v_pac3_id, v_med1_id, pg_temp.sp_ts(v_d2, TIME '11:00'), pg_temp.sp_ts(v_d2, TIME '11:30'), 'AGENDADO',                 NULL, NULL, NULL, NULL, FALSE, 'Apresentação de curva glicêmica', v_rec_id),
+    (v_ag23, v_pac4_id, v_med1_id, pg_temp.sp_ts(v_d3, TIME '16:00'), pg_temp.sp_ts(v_d3, TIME '16:30'), 'CANCELADO',                NULL, NULL, 'Viagem antecipada — cancelado pela própria paciente.', NULL, FALSE, 'Consulta de rotina', v_pac4_id);
+
+  -- --------------------------------------------------------------------------
+  -- 6.8 CONSULTAS CLÍNICAS (9 finalizadas com/sem receita + 1 em andamento)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.consultas (
+    id, agendamento_id, paciente_id, medico_id, queixa_evolucao, diagnostico, cid_codigo, conduta_orientacoes, iniciada_em, finalizada_em
+  ) VALUES
+    (
+      v_co01, v_ag01, v_pac1_id, v_med1_id,
+      'Cefaleia occipital esporádica e pressão arterial limítrofe em medições domiciliares.',
+      'Hipertensão arterial essencial leve (estágio 1)',
       'I10',
-      'Iniciar terapia medicamentosa e monitoramento residencial da PA.',
-      NOW() - INTERVAL '45 days',
-      NOW() - INTERVAL '45 days' + INTERVAL '25 minutes'
+      'Iniciar terapia anti-hipertensiva oral, reduzir ingestão de sódio e manter diário pressórico por 30 dias.',
+      pg_temp.sp_ts(v_p35, TIME '09:02'), pg_temp.sp_ts(v_p35, TIME '09:27')
     ),
     (
-      'dddddddd-0001-0001-0001-000000000002',
-      'cccccccc-0001-0001-0001-000000000002',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      'Dor de garganta e febre baixa há 2 dias',
+      v_co02, v_ag02, v_pac1_id, v_med1_id,
+      'Retorno com exames laboratoriais evidenciando LDL discretamente elevado e PA controlada.',
+      'Dislipidemia mista leve em controle clínico',
+      'E78.2',
+      'Associar estatina em dose baixa à noite e reavaliar perfil lipídico em 90 dias.',
+      pg_temp.sp_ts(v_p22, TIME '10:33'), pg_temp.sp_ts(v_p22, TIME '10:56')
+    ),
+    (
+      v_co03, v_ag03, v_pac1_id, v_med2_id,
+      'Placas eritemato-descamativas pruriginosas em antebraço esquerdo há 10 dias.',
+      'Dermatofitose superficial localizada (Tinea corporis)',
+      'B35.4',
+      'Aplicação tópica antifúngica por 14 dias; evitar uso de corticoides tópicos sem reavaliação.',
+      pg_temp.sp_ts(v_p12, TIME '14:04'), pg_temp.sp_ts(v_p12, TIME '14:25')
+    ),
+    (
+      v_co04, v_ag04, v_pac1_id, v_med1_id,
+      'Pirose pós-prandial e desconforto epigástrico há 1 semana.',
+      'Doença do refluxo gastroesofágico sem esofagite',
+      'K21.9',
+      'Inibidor de bomba de prótons em jejum por 28 dias, fracionamento das refeições e evitar deitar após jantar.',
+      pg_temp.sp_ts(v_p5, TIME '08:31'), pg_temp.sp_ts(v_p5, TIME '08:54')
+    ),
+    (
+      v_co05, v_ag05, v_pac1_id, v_med1_id,
+      'Dor de garganta intensa, febre baixa (38,1°C) e exsudato tonsilar há 2 dias.',
       'Faringoamigdalite bacteriana aguda',
       'J03.9',
-      'Antibioticoterapia por 7 dias e sintomáticos.',
-      NOW() - INTERVAL '3 days',
-      NOW() - INTERVAL '3 days' + INTERVAL '25 minutes'
-    )
-  ON CONFLICT (id) DO NOTHING;
-
--- Receituário 1: VENCIDO (para testar trava de impressão e solicitação retroativa)
--- Receituário 2: ATIVO (válido por mais 27 dias)
-INSERT INTO public.receituarios (
-  id, consulta_id, paciente_id, medico_id, emitido_em, validade_ate, status
-) VALUES
-    (
-      'eeeeeeee-0001-0001-0001-000000000001',
-      'dddddddd-0001-0001-0001-000000000001',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      NOW() - INTERVAL '45 days',
-      NOW() - INTERVAL '15 days',
-      'VENCIDO'
+      'Antibioticoterapia oral por 7 dias, hidratação abundante e analgésico sem dipirona devido à alergia registrada em anamnese.',
+      pg_temp.sp_ts(v_p2, TIME '09:03'), pg_temp.sp_ts(v_p2, TIME '09:26')
     ),
     (
-      'eeeeeeee-0001-0001-0001-000000000002',
-      'dddddddd-0001-0001-0001-000000000002',
-      '44444444-4444-4444-4444-444444444444',
-      '22222222-2222-2222-2222-222222222222',
-      NOW() - INTERVAL '3 days',
-      NOW() + INTERVAL '27 days',
-      'ATIVO'
-    )
-  ON CONFLICT (id) DO NOTHING;
-
--- Seed de itens do receituario
-INSERT INTO public.receituario_itens (
-  id, receituario_id, medicamento_id, medicamento_nome, dosagem, frequencia, duracao_dias, instrucoes
-) VALUES
-    (
-      'ffffffff-0001-0001-0001-000000000001',
-      'eeeeeeee-0001-0001-0001-000000000001',
-      'aaaaaaaa-0001-0001-0001-000000000003',
-      'Losartana Potássica 50mg',
-      '1 comprimido (50mg)',
-      'A cada 24 horas',
-      30,
-      'Tomar pela manhã em jejum.'
+      v_co06, v_ag06, v_pac1_id, v_med3_id,
+      'Lombalgia mecânica leve após retorno à academia, sem irradiação ou sinais de alarme neurológico.',
+      'Lombalgia mecânica inespecífica',
+      'M54.5',
+      'Sem necessidade de prescrição medicamentosa. Orientado fortalecimento de core, alongamento diário e compressa morna local.',
+      pg_temp.sp_ts(v_p1, TIME '10:02'), pg_temp.sp_ts(v_p1, TIME '10:25')
     ),
     (
-      'ffffffff-0001-0001-0001-000000000002',
-      'eeeeeeee-0001-0001-0001-000000000002',
-      'aaaaaaaa-0001-0001-0001-000000000001',
-      'Amoxicilina 500mg',
-      '1 cápsula (500mg)',
-      'A cada 8 horas',
-      7,
-      'Completar os 7 dias mesmo após melhora dos sintomas.'
+      v_co07, v_ag07, v_pac2_id, v_med1_id,
+      'Espirros em salva, congestão nasal e prurido ocular em mudanças climáticas.',
+      'Rinite alérgica persistente',
+      'J30.4',
+      'Anti-histamínico oral diário por 15 dias e lavagem nasal com soro fisiológico 0,9%.',
+      pg_temp.sp_ts(v_p15, TIME '15:05'), pg_temp.sp_ts(v_p15, TIME '15:26')
     ),
     (
-      'ffffffff-0001-0001-0001-000000000003',
-      'eeeeeeee-0001-0001-0001-000000000002',
-      'aaaaaaaa-0001-0001-0001-000000000002',
-      'Dipirona Monoidratada 1g',
-      '1 comprimido (1g)',
-      'A cada 6 horas se febre ou dor',
-      3,
-      'Uso apenas sintomático.'
-    )
-  ON CONFLICT (id) DO NOTHING;
+      v_co08, v_ag08, v_pac3_id, v_med1_id,
+      'Boa adesão ao plano alimentar, HbA1c em 6,7%, sem episódios de hipoglicemia.',
+      'Diabetes Mellitus tipo 2 compensado',
+      'E11.9',
+      'Manter esquema atual de Metformina e Sinvastatina. Retorno com novos exames em 6 meses.',
+      pg_temp.sp_ts(v_p3, TIME '11:02'), pg_temp.sp_ts(v_p3, TIME '11:28')
+    ),
+    (
+      v_co09, v_ag09, v_pac4_id, v_med2_id,
+      'Avaliação preventiva de nevos melanocíticos por dermatoscopia; lesões de aspecto benigno.',
+      'Exame dermatológico preventivo sem alterações patológicas',
+      'Z00.0',
+      'Sem prescrição de fármacos. Orientada fotoproteção diária e revisão dermatológica anual.',
+      pg_temp.sp_ts(v_p2, TIME '14:01'), pg_temp.sp_ts(v_p2, TIME '14:22')
+    ),
+    -- Consulta EM ANDAMENTO no dia base (pronta para finalizar/prescrever no Consultório do Dr. Henrique)
+    (
+      v_co10, v_ag13, v_pac2_id, v_med1_id,
+      'Paciente relata tosse seca e chiado leve no peito desde ontem à noite após exposição à poeira.',
+      NULL,
+      NULL,
+      NULL,
+      pg_temp.sp_ts(v_dia_base, TIME '09:04'), NULL
+    );
 
--- Seed de anamnese
-INSERT INTO public.anamneses (
-  paciente_id,
-  tipo_sanguineo,
-  alergias,
-  condicoes_cronicas,
-  medicacoes_uso_continuo,
-  cirurgias_previas,
-  historico_familiar,
-  observacoes_gerais,
-  atualizado_por_id
-)
-SELECT
-  p.id,
-  'O+',
-  'Dipirona sódica (urticária leve)',
-  'Hipertensão arterial estágio 1 controlada',
-  'Losartana Potássica 50mg — 1x ao dia pela manhã',
-  'Apendicectomia (2016), sem intercorrências',
-  'Pai hipertenso; mãe com hipotireoidismo',
-  'Pratica caminhada 3x por semana. Nega tabagismo.',
-  m.id
-FROM public.perfis p
-CROSS JOIN LATERAL (
-  SELECT id FROM public.perfis WHERE role = 'MEDICO' ORDER BY criado_em ASC LIMIT 1
-) m
-WHERE p.email = 'paciente@medicore.com'
-ON CONFLICT (paciente_id) DO NOTHING;
+  -- --------------------------------------------------------------------------
+  -- 6.9 RECEITUÁRIOS (todos os 5 status + itens do estoque e farmácia externa)
+  -- --------------------------------------------------------------------------
+  INSERT INTO public.receituarios (
+    id, consulta_id, paciente_id, medico_id, emitido_em, validade_ate, status,
+    observacoes_gerais, motivo_solicitacao_paciente, justificativa_medico, liberado_retroativamente_em
+  ) VALUES
+    -- 1) VENCIDO (Lucas) -> testa trava de impressão e botão "Solicitar Reemissão"
+    (
+      v_rx01, v_co01, v_pac1_id, v_med1_id,
+      pg_temp.sp_ts(v_p35, TIME '09:25'), pg_temp.sp_ts(v_p35, TIME '09:25') + INTERVAL '30 days',
+      'VENCIDO',
+      'Uso contínuo — aferir pressão arterial antes da próxima consulta.',
+      NULL, NULL, NULL
+    ),
+    -- 2) REEMISSAO_SOLICITADA (Lucas -> pendente na fila do Dr. Henrique)
+    (
+      v_rx02, v_co02, v_pac1_id, v_med1_id,
+      pg_temp.sp_ts(v_p22, TIME '10:54'), pg_temp.sp_ts(v_p22, TIME '10:54') + INTERVAL '15 days',
+      'REEMISSAO_SOLICITADA',
+      'Tomar preferencialmente após o jantar.',
+      'Não consegui retirar a medicação antes do vencimento por viagem a trabalho.',
+      NULL, NULL
+    ),
+    -- 3) RECUSADO (Lucas -> recusado pela Dra. Beatriz com justificativa clínica)
+    (
+      v_rx03, v_co03, v_pac1_id, v_med2_id,
+      pg_temp.sp_ts(v_p12, TIME '14:24'), pg_temp.sp_ts(v_p12, TIME '14:24') + INTERVAL '10 days',
+      'RECUSADO',
+      'Uso tópico exclusivamente sobre a área afetada.',
+      'As manchas voltaram levemente, gostaria de repetir a pomada.',
+      'Necessária reavaliação presencial da lesão antes de novo ciclo antifúngico.',
+      NULL
+    ),
+    -- 4) REEMITIDO (Lucas -> aprovado retroativamente pelo Dr. Henrique, válido p/ PDF)
+    (
+      v_rx04, v_co04, v_pac1_id, v_med1_id,
+      pg_temp.sp_ts(v_p5, TIME '08:52'), NOW() + INTERVAL '25 days',
+      'REEMITIDO',
+      'Ingerir 30 minutos antes do café da manhã.',
+      'Receita extraviada antes da compra na farmácia.',
+      'Reemissão autorizada para conclusão do tratamento gástrico de 28 dias.',
+      NOW() - INTERVAL '1 day'
+    ),
+    -- 5) ATIVO (Lucas -> válido p/ PDF, com itens do estoque + 1 item externo)
+    (
+      v_rx05, v_co05, v_pac1_id, v_med1_id,
+      pg_temp.sp_ts(v_p2, TIME '09:24'), NOW() + INTERVAL '28 days',
+      'ATIVO',
+      'Atenção: evitar Dipirona (alergia registrada em anamnese). Retornar se febre persistir após 72h.',
+      NULL, NULL, NULL
+    ),
+    -- 6) REEMISSAO_SOLICITADA (Mariana -> 2ª pendência na fila do Dr. Henrique)
+    (
+      v_rx06, v_co07, v_pac2_id, v_med1_id,
+      pg_temp.sp_ts(v_p15, TIME '15:24'), pg_temp.sp_ts(v_p15, TIME '15:24') + INTERVAL '10 days',
+      'REEMISSAO_SOLICITADA',
+      'Associar lavagem nasal diária.',
+      'Crise alérgica retornou com o tempo seco e a receita expirou.',
+      NULL, NULL
+    ),
+    -- 7) ATIVO (Carlos -> uso contínuo válido)
+    (
+      v_rx07, v_co08, v_pac3_id, v_med1_id,
+      pg_temp.sp_ts(v_p3, TIME '11:25'), NOW() + INTERVAL '87 days',
+      'ATIVO',
+      'Receita de uso contínuo válida por 90 dias.',
+      NULL, NULL, NULL
+    );
+
+  INSERT INTO public.receituario_itens (
+    id, receituario_id, medicamento_id, medicamento_nome, dosagem, frequencia, duracao_dias, instrucoes
+  ) VALUES
+    -- Rx 1 (Vencido - Lucas)
+    ('ffffffff-0001-0001-0001-000000000001', v_rx01, v_m03, 'Losartana Potássica 50mg',      '1 comprimido (50mg)',   'A cada 24 horas',               30, 'Tomar pela manhã em jejum.'),
+    -- Rx 2 (Reemissão solicitada - Lucas)
+    ('ffffffff-0001-0001-0001-000000000002', v_rx02, v_m10, 'Sinvastatina 20mg',             '1 comprimido (20mg)',   '1x ao dia à noite',             60, 'Tomar após o jantar.'),
+    -- Rx 3 (Recusado - Lucas)
+    ('ffffffff-0001-0001-0001-000000000003', v_rx03, v_m13, 'Cetoconazol Creme 20mg/g',      'Camada fina tópica',    '2x ao dia (manhã e noite)',     14, 'Lavar e secar bem a região antes da aplicação.'),
+    -- Rx 4 (Reemitido - Lucas)
+    ('ffffffff-0001-0001-0001-000000000004', v_rx04, v_m04, 'Omeprazol 20mg',                '1 cápsula (20mg)',      '1x ao dia em jejum',            28, 'Aguardar 30 minutos para se alimentar.'),
+    -- Rx 5 (Ativo - Lucas: 2 itens do estoque + 1 item externo sem medicamento_id)
+    ('ffffffff-0001-0001-0001-000000000005', v_rx05, v_m01, 'Amoxicilina 500mg',             '1 cápsula (500mg)',     'A cada 8 horas',                 7, 'Completar os 7 dias mesmo após melhora dos sintomas.'),
+    ('ffffffff-0001-0001-0001-000000000006', v_rx05, v_m07, 'Paracetamol 750mg',             '1 comprimido (750mg)',  'A cada 6 horas se febre ou dor', 4, 'Uso apenas sintomático (substitui Dipirona).'),
+    ('ffffffff-0001-0001-0001-000000000007', v_rx05, NULL,  'Soro Fisiológico 0,9% Spray Nasal (Farmácia Externa)', '2 jatos por narina', 'A cada 6 horas', 7, 'Uso livre para conforto das vias aéreas.'),
+    -- Rx 6 (Reemissão solicitada - Mariana)
+    ('ffffffff-0001-0001-0001-000000000008', v_rx06, v_m11, 'Loratadina 10mg',               '1 comprimido (10mg)',   '1x ao dia',                     15, 'Preferencialmente no período noturno.'),
+    -- Rx 7 (Ativo - Carlos)
+    ('ffffffff-0001-0001-0001-000000000009', v_rx07, v_m09, 'Cloridrato de Metformina 850mg', '1 comprimido (850mg)', 'A cada 12 horas',               90, 'Tomar durante o café da manhã e o jantar.'),
+    ('ffffffff-0001-0001-0001-000000000010', v_rx07, v_m10, 'Sinvastatina 20mg',             '1 comprimido (20mg)',   '1x ao dia à noite',             90, 'Uso contínuo.');
+END $$;
 
 NOTIFY pgrst, 'reload schema';

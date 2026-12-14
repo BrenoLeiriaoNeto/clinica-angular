@@ -125,7 +125,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (pac of filteredPacientes(); track pac.id) {
+            @for (pac of paginatedPacientes(); track pac.id) {
               <tr [class.data-table__row--inactive]="!pac.ativo">
                 <td>
                   <a
@@ -154,6 +154,8 @@
                 <td>
                   <div class="data-table__actions">
                     <p-button
+                      pTooltip="Ver ficha do paciente"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-eye"
                       severity="secondary"
@@ -163,6 +165,8 @@
                       [ariaLabel]="'Ver ficha de ' + pac.nome_completo"
                     />
                     <p-button
+                      pTooltip="Editar"
+                      tooltipPosition="top"
                       type="button"
                       icon="pi pi-pencil"
                       severity="secondary"
@@ -172,6 +176,8 @@
                       (onClick)="openEditDialog(pac)"
                     />
                     <p-button
+                      [pTooltip]="pac.ativo ? 'Inativar' : 'Reativar'"
+                      tooltipPosition="top"
                       type="button"
                       [icon]="pac.ativo ? 'pi pi-ban' : 'pi pi-refresh'"
                       [severity]="pac.ativo ? 'danger' : 'success'"
@@ -187,6 +193,13 @@
           </tbody>
         </table>
       </div>
+
+      <app-table-paginator
+        [totalItems]="filteredPacientes().length"
+        [(page)]="currentPage"
+        [(pageSize)]="pageSize"
+        itemLabel="pacientes"
+      />
     }
   </div>
 </section>

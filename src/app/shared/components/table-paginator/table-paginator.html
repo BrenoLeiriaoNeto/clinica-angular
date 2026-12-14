@@ -1,0 +1,124 @@
+@if (totalItems() > 0) {
+  <nav
+    class="table-paginator"
+    aria-label="Paginação da tabela"
+  >
+    <p
+      class="table-paginator__summary"
+      aria-live="polite"
+    >
+      Mostrando
+      <strong>{{ rangeStart() }}–{{ rangeEnd() }}</strong>
+      de
+      <strong>{{ totalItems() }}</strong>
+      {{ itemLabel() }}
+    </p>
+
+    <div
+      class="table-paginator__pages"
+      role="group"
+      aria-label="Navegação entre páginas"
+    >
+      <button
+        type="button"
+        class="table-paginator__btn"
+        pTooltip="Primeira página"
+        tooltipPosition="top"
+        aria-label="Ir para a primeira página"
+        [disabled]="!canPrevious()"
+        (click)="goFirst()"
+      >
+        <i
+          class="pi pi-angle-double-left"
+          aria-hidden="true"
+        ></i>
+      </button>
+
+      <button
+        type="button"
+        class="table-paginator__btn"
+        pTooltip="Página anterior"
+        tooltipPosition="top"
+        aria-label="Ir para a página anterior"
+        [disabled]="!canPrevious()"
+        (click)="goPrevious()"
+      >
+        <i
+          class="pi pi-angle-left"
+          aria-hidden="true"
+        ></i>
+      </button>
+
+      @for (token of tokens(); track token.type === 'page' ? 'p-' + token.value : 'e-' + token.id) {
+        @if (token.type === 'ellipsis') {
+          <span
+            class="table-paginator__ellipsis"
+            aria-hidden="true"
+          >
+            …
+          </span>
+        } @else {
+          <button
+            type="button"
+            class="table-paginator__btn table-paginator__btn--page"
+            [class.table-paginator__btn--active]="token.value === safePage()"
+            [attr.aria-current]="token.value === safePage() ? 'page' : null"
+            [attr.aria-label]="'Ir para a página ' + token.value"
+            (click)="goToPage(token.value)"
+          >
+            {{ token.value }}
+          </button>
+        }
+      }
+
+      <button
+        type="button"
+        class="table-paginator__btn"
+        pTooltip="Próxima página"
+        tooltipPosition="top"
+        aria-label="Ir para a próxima página"
+        [disabled]="!canNext()"
+        (click)="goNext()"
+      >
+        <i
+          class="pi pi-angle-right"
+          aria-hidden="true"
+        ></i>
+      </button>
+
+      <button
+        type="button"
+        class="table-paginator__btn"
+        pTooltip="Última página"
+        tooltipPosition="top"
+        aria-label="Ir para a última página"
+        [disabled]="!canNext()"
+        (click)="goLast()"
+      >
+        <i
+          class="pi pi-angle-double-right"
+          aria-hidden="true"
+        ></i>
+      </button>
+    </div>
+
+    <div class="table-paginator__size">
+      <label [attr.for]="pageSizeSelectId">Linhas por página</label>
+      <select
+        [id]="pageSizeSelectId"
+        class="table-paginator__select"
+        [value]="pageSize()"
+        (change)="onPageSizeChange($event)"
+      >
+        @for (opt of pageSizeOptions(); track opt) {
+          <option
+            [value]="opt"
+            [selected]="opt === pageSize()"
+          >
+            {{ opt }}
+          </option>
+        }
+      </select>
+    </div>
+  </nav>
+}

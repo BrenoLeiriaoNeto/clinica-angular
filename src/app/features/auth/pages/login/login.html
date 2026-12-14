@@ -8,6 +8,8 @@
     ></span>
 
     <p-button
+      [pTooltip]="isDarkMode() ? 'Ativar tema claro' : 'Ativar tema escuro'"
+      tooltipPosition="bottom"
       [icon]="isDarkMode() ? 'pi pi-sun' : 'pi pi-moon'"
       [rounded]="true"
       [text]="true"

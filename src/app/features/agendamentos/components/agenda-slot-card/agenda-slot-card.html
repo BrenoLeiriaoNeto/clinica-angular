@@ -80,6 +80,8 @@
       } @else if (slot().agendamento; as ag) {
         @if (ag.status === 'AGENDADO' || ag.status === 'CONFIRMADO') {
           <p-button
+            [pTooltip]="ag.status === 'AGENDADO' ? 'Confirmar chegada' : 'Atualizar triagem'"
+            tooltipPosition="top"
             type="button"
             [icon]="ag.status === 'AGENDADO' ? 'pi pi-check' : 'pi pi-heart'"
             [severity]="ag.status === 'AGENDADO' ? 'success' : 'info'"
@@ -94,6 +96,8 @@
         }
         @if (canEdit()) {
           <p-button
+            pTooltip="Reagendar consulta"
+            tooltipPosition="top"
             type="button"
             icon="pi pi-calendar"
             severity="secondary"
@@ -114,6 +118,8 @@
             />
           } @else {
             <p-button
+              pTooltip="Desmarcar consulta"
+              tooltipPosition="top"
               type="button"
               icon="pi pi-times"
               severity="danger"

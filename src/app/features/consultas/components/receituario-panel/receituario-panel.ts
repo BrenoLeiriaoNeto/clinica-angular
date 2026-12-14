@@ -29,6 +29,7 @@ import { Button } from '@openng/optimus-ui/button';
 import { Message } from '@openng/optimus-ui/message';
 import { StatusBadge } from '../../../../shared/components/status-badge/status-badge';
 import { Dialog } from '@openng/optimus-ui/dialog';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
 import { ClockService } from '../../../../core/time/clock.service';
 import { PdfReportService } from '../../../../core/reports/pdf-report.service';
 import {
@@ -45,7 +46,7 @@ const EMPTY_ITEM_FORM: ReceituarioItemFormModel = {
 };
 
 @Component({
-  imports: [DatePipe, InputText, Dialog, Button, FormField, Message, StatusBadge],
+  imports: [DatePipe, InputText, Dialog, Button, FormField, Message, StatusBadge, Tooltip],
   selector: 'app-receituario-panel',
   styleUrl: './receituario-panel.scss',
   templateUrl: './receituario-panel.html',

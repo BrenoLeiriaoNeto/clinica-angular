@@ -161,7 +161,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (mov of movimentacoesDoItem(); track mov.id) {
+                @for (mov of paginatedMovimentacoes(); track mov.id) {
                   <tr>
                     <td class="data-table__num">{{ mov.criado_em | date: 'dd/MM/yyyy HH:mm' }}</td>
                     <td><app-status-badge [status]="mov.tipo" /></td>
@@ -195,6 +195,13 @@
               </tbody>
             </table>
           </div>
+
+          <app-table-paginator
+            [totalItems]="movimentacoesDoItem().length"
+            [(page)]="movPage"
+            [(pageSize)]="movPageSize"
+            itemLabel="movimentações"
+          />
         }
       </div>
     }
@@ -239,7 +246,7 @@
                 </tr>
               </thead>
               <tbody>
-                @for (pedido of pedidosDoItem(); track pedido.id) {
+                @for (pedido of paginatedPedidos(); track pedido.id) {
                   <tr>
                     <td class="data-table__num">
                       {{ pedido.criado_em | date: 'dd/MM/yyyy HH:mm' }}
@@ -259,6 +266,13 @@
               </tbody>
             </table>
           </div>
+
+          <app-table-paginator
+            [totalItems]="pedidosDoItem().length"
+            [(page)]="pedidosPage"
+            [(pageSize)]="pedidosPageSize"
+            itemLabel="pedidos"
+          />
         }
       </div>
     }

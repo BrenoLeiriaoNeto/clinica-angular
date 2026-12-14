@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   input,
+  linkedSignal,
   OnInit,
   signal,
   untracked,
@@ -21,11 +22,24 @@ import { Button } from '@openng/optimus-ui/button';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 @Component({
   selector: 'app-paciente-detail-page',
   templateUrl: './paciente-detail.html',
-  imports: [Message, RouterLink, PacienteFormDialog, DatePipe, StatusBadge, Button, PageHeader],
+  imports: [
+    Message,
+    RouterLink,
+    PacienteFormDialog,
+    DatePipe,
+    StatusBadge,
+    Button,
+    PageHeader,
+    TablePaginator,
+  ],
 })
 export class PacienteDetailPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
@@ -35,6 +49,7 @@ export class PacienteDetailPage implements OnInit {
 
   protected readonly formDialogVisible = signal(false);
   protected readonly agendamentos = signal<PacienteAgendamentoResumo[]>([]);
+  protected readonly pageSize = signal(10);
   protected readonly isLoadingAgendamentos = signal(false);
   protected readonly agendamentosError = signal<string | null>(null);
 
@@ -53,6 +68,27 @@ export class PacienteDetailPage implements OnInit {
 
   protected readonly totalConcluidas = computed(
     () => this.agendamentos().filter((ag) => ag.status === 'CONCLUIDO').length,
+  );
+
+  protected readonly currentPage = linkedSignal<
+    { id: string | undefined; size: number; total: number },
+    number
+  >({
+    source: () => ({
+      id: this.id(),
+      size: this.pageSize(),
+      total: this.agendamentos().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+      if (previous.source.id !== src.id || previous.source.size !== src.size) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedAgendamentos = computed(() =>
+    paginateItems(this.agendamentos(), this.currentPage(), this.pageSize()),
   );
 
   constructor() {

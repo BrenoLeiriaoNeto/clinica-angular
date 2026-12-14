@@ -377,7 +377,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (ag of filaDoDiaOrdenada(); track ag.id) {
+              @for (ag of paginatedFilaDoDia(); track ag.id) {
                 <tr>
                   <td class="data-table__num">
                     <strong>{{ ag.data_hora_inicio | date: 'HH:mm' }}</strong>
@@ -461,6 +461,8 @@
                       }
                       @if (canEditAppointment(ag)) {
                         <p-button
+                          pTooltip="Reagendar"
+                          tooltipPosition="top"
                           type="button"
                           icon="pi pi-calendar"
                           severity="secondary"
@@ -470,6 +472,8 @@
                           (onClick)="openAlteracaoDialog(ag, 'REAGENDAR')"
                         />
                         <p-button
+                          pTooltip="Desmarcar"
+                          tooltipPosition="top"
                           type="button"
                           icon="pi pi-times"
                           severity="danger"
@@ -486,6 +490,13 @@
             </tbody>
           </table>
         </div>
+
+        <app-table-paginator
+          [totalItems]="filaDoDiaOrdenada().length"
+          [(page)]="filaPage"
+          [(pageSize)]="filaPageSize"
+          itemLabel="atendimentos"
+        />
       }
     </div>
   }
@@ -527,7 +538,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (ag of agendamentosService.solicitacoesReagendamento(); track ag.id) {
+              @for (ag of paginatedSolicitacoes(); track ag.id) {
                 <tr>
                   <td class="data-table__num">
                     <strong>{{ ag.data_hora_inicio | date: 'dd/MM/yyyy' }}</strong>
@@ -580,6 +591,13 @@
             </tbody>
           </table>
         </div>
+
+        <app-table-paginator
+          [totalItems]="agendamentosService.solicitacoesReagendamento().length"
+          [(page)]="solicitacoesPage"
+          [(pageSize)]="solicitacoesPageSize"
+          itemLabel="solicitações"
+        />
       }
     </div>
   }

@@ -1,4 +1,12 @@
-import { Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  linkedSignal,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { MessageService } from '@openng/optimus-ui/api';
 import { MedicamentosService } from '../../services/medicamentos.service';
 import { EstoqueStatus, Medicamento } from '../../models/estoque.model';
@@ -14,6 +22,11 @@ import { Message } from '@openng/optimus-ui/message';
 import { PageHeader } from '../../../../shared/components/page-header/page-header';
 import { HasRoleDirective } from '../../../../shared/directives/has-role.directive';
 import { InputText } from '@openng/optimus-ui/inputtext';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
+import {
+  paginateItems,
+  TablePaginator,
+} from '../../../../shared/components/table-paginator/table-paginator';
 
 @Component({
   selector: 'app-estoque-list-page',
@@ -21,6 +34,7 @@ import { InputText } from '@openng/optimus-ui/inputtext';
   styleUrl: '../estoque-pages.scss',
   imports: [
     InputText,
+    Tooltip,
     Button,
     Dialog,
     PedidoFormDialog,
@@ -31,6 +45,7 @@ import { InputText } from '@openng/optimus-ui/inputtext';
     Message,
     PageHeader,
     HasRoleDirective,
+    TablePaginator,
   ],
 })
 export class EstoqueListPage implements OnInit {
@@ -41,6 +56,7 @@ export class EstoqueListPage implements OnInit {
   protected readonly searchTerm = signal('');
   protected readonly statusFilter = signal<'TODOS' | EstoqueStatus>('TODOS');
   protected readonly showInactive = signal(false);
+  protected readonly pageSize = signal(10);
 
   protected readonly formDialogVisible = signal(false);
   protected readonly movDialogVisible = signal(false);
@@ -71,6 +87,42 @@ export class EstoqueListPage implements OnInit {
       );
     });
   });
+
+  protected readonly currentPage = linkedSignal<
+    {
+      term: string;
+      status: 'TODOS' | EstoqueStatus;
+      showInactive: boolean;
+      size: number;
+      total: number;
+    },
+    number
+  >({
+    source: () => ({
+      term: this.searchTerm(),
+      status: this.statusFilter(),
+      showInactive: this.showInactive(),
+      size: this.pageSize(),
+      total: this.filteredMedicamentos().length,
+    }),
+    computation: (src, previous) => {
+      const totalPages = Math.max(1, Math.ceil(src.total / Math.max(1, src.size)));
+      if (!previous) return 1;
+
+      const filterOrSizeChanged =
+        previous.source.term !== src.term ||
+        previous.source.status !== src.status ||
+        previous.source.showInactive !== src.showInactive ||
+        previous.source.size !== src.size;
+
+      if (filterOrSizeChanged) return 1;
+      return Math.min(Math.max(1, previous.value), totalPages);
+    },
+  });
+
+  protected readonly paginatedMedicamentos = computed(() =>
+    paginateItems(this.filteredMedicamentos(), this.currentPage(), this.pageSize()),
+  );
 
   ngOnInit(): void {
     this.reload();

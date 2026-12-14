@@ -5,10 +5,11 @@ import { StatusBadge } from '../../../../shared/components/status-badge/status-b
 import { formatOverdueLabel, getOverdueMinutes } from '../../utils/agenda-rules';
 import { DatePipe } from '@angular/common';
 import { ClockService } from '../../../../core/time/clock.service';
+import { Tooltip } from '@openng/optimus-ui/tooltip';
 
 @Component({
   selector: 'app-agenda-slot-card',
-  imports: [DatePipe, Button, StatusBadge],
+  imports: [DatePipe, Button, StatusBadge, Tooltip],
   templateUrl: './agenda-slot-card.html',
   styleUrl: './agenda-slot-card.scss',
 })
